@@ -509,11 +509,12 @@ export default function App() {
       <footer className="foot dark" data-nav="dark">
         <div className="wrap">
           <a className="logo" href="#top"><Mark />RUtusdev</a>
-          <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
           <ul className="foot-contact" aria-label="Kontak">{contactLinks(wa, email).map(c => (
             <li key={c.key}><a href={c.href} {...(c.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CONTACT_ICON[c.key] }} /><span><small>{c.label}</small>{c.text}</span></a></li>))}</ul>
           {/* Satu tautan ke hub /jasa: halaman itu menautkan semua wilayah & layanan (SEO), landing tetap bersih */}
           <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/jasa">Semua layanan &amp; wilayah</a></nav>
+          <div className="foot-bottom">
+            <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
           <div className="credit" aria-label="Developed by @hndx07">
             <span className="credit-pill">
               <span className="credit-dim">Developed by</span>
@@ -522,6 +523,7 @@ export default function App() {
               </svg>
               <span className="credit-handle">@hndx07</span>
             </span>
+          </div>
           </div>
         </div>
       </footer>
