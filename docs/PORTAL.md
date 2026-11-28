@@ -21,7 +21,7 @@ Diterapkan dari dokumen "Implementasi Portal Pelanggan & Langganan", disesuaikan
 - Kuota `visits`/`accounts` (30.000/500 dan 100.000/2.000) diambil dari dokumen sebagai target penjualan yang bisa diubah; katalog situs sendiri tidak menyebut angka.
 - Audit memakai `activity_logs` yang sudah ada (tidak ada tabel `audit_events`). `subscription_items` (add-on) belum dibuat. `payments` dan `usage_events` ditambahkan.
 - `subscriptions.amount_monthly` (snapshot) menjadi dasar MRR, agar perubahan harga paket tidak mengubah riwayat.
-- Status "lewat jatuh tempo" **diturunkan saat dibaca**; tidak ada cron yang mengubah status atau menangguhkan otomatis.
+- Status tagihan "lewat jatuh tempo" **diturunkan saat dibaca** (kolom tidak diubah). Status **langganan** (`past_due`, `suspended`, `cancelled`, `expired`) diubah cron harian, lihat bagian *Siklus langganan otomatis*.
 
 ## Pasang
 1. Supabase → SQL Editor: jalankan `supabase/migrations/20261128_001_customer_portal_billing.sql` (sesudah `schema.sql`). Cek seed di tab Paket.
@@ -30,5 +30,25 @@ Diterapkan dari dokumen "Implementasi Portal Pelanggan & Langganan", disesuaikan
 4. `npm run check:release && npm run build && npx wrangler deploy --dry-run`, lalu deploy.
 5. Uji: daftar akun tes → verifikasi → pesan paket → admin setujui → catat pembayaran → langganan aktif.
 
+## Siklus langganan otomatis (worker/lifecycle.ts)
+Migration tambahan: `supabase/migrations/20261129_001_billing_lifecycle.sql` (kolom `suspended_at`, tabel `usage_alerts`, fungsi `usage_apply_batch`, indeks). Jalankan sesudah migration 20261128.
+Cron harian `0 20 * * *` UTC (03:00 WIB, `wrangler.jsonc` → `triggers.crons`). Tombol **Jalankan pemeriksaan langganan** di dasbor admin menjalankan hal yang sama (admin saja, tercatat di log audit). Semua langkah idempoten.
+1. Langganan gratis: periode diperpanjang otomatis tanpa tagihan.
+2. Tagihan perpanjangan terbit `BILLING_RENEW_LEAD_DAYS` (7) hari sebelum periode berakhir; tepat satu per periode (tidak dibuat ulang bila sudah ada, termasuk yang dibatalkan admin) + email ke pelanggan.
+3. `active → past_due` bila ada tagihan belum lunas lewat jatuh tempo.
+4. `→ suspended` setelah masa tenggang `BILLING_GRACE_DAYS` (7); alasan diawali `otomatis:` + email. Saat tagihan dilunasi, langganan yang ditangguhkan OTOMATIS aktif lagi; penangguhan manual admin tidak.
+5. `cancel_at_period_end` dijalankan: `cancelled` saat periode berakhir, tagihan belum dibayar dibatalkan.
+6. Ditangguhkan otomatis lebih dari `BILLING_EXPIRE_DAYS` (30; `0` = nonaktif) → `expired`.
+7. `usage_events` dihapus setelah 90 hari.
+8. Peringatan pemakaian 70/85/100% dikirim ke `NOTIFY_TO` sekali per ambang per bulan (hanya ke admin).
+Batas subrequest Cloudflare (Free: 50) dijaga lewat anggaran `BILLING_MAX_CALLS` (45). Bila habis, sisanya diproses eksekusi berikutnya (hasil `truncated: true`). Naikkan nilainya bila memakai paket Workers berbayar.
+
+## Pemakaian terukur (POST /api/usage/ingest)
+Server-ke-server, bukan dari browser. Header `Authorization: Bearer <USAGE_INGEST_SECRET>` (secret, minimal 24 karakter; tanpa itu endpoint mati/503).
+`{"events":[{"customer_id":"<uuid>","metric_key":"requests","quantity":120,"idempotency_key":"app1-2026-11-29T10"}]}` (1–100 event).
+- Metrik penjumlahan `requests`, `visits`, `egress_bytes`: `idempotency_key` WAJIB (8–100 karakter) agar kiriman ulang tidak terhitung dua kali.
+- Metrik nilai-saat-ini `storage_bytes`, `database_bytes`, `accounts`, `active_users`: menggantikan nilai bulan berjalan.
+- Bulan ditentukan server (Asia/Jakarta). Aplikasi pelanggan yang mengirim harus tahu `customer_id`-nya; pemakaian Cloudflare/Supabase tingkat akun tidak otomatis terpetakan ke pelanggan.
+
 ## Belum dikerjakan (butuh keputusan/integrasi)
-Payment gateway & webhook; cron (tagihan otomatis, grace period, `past_due`, penangguhan, notifikasi 70/85/100%); pelanggan membatalkan sendiri; metering otomatis per tenant (kini diisi admin lewat tab Pemakaian; ringkasan membaca maks. 1.000 baris/bulan); ekspor CSV; notifikasi admin untuk pesanan baru; pajak; retensi `usage_events`. Dashboard lama tetap memakai 200 baris terbaru; KPI langganan dihitung di database (view `billing_kpi`).
+Payment gateway & webhook; pelanggan membatalkan sendiri; pemetaan otomatis domain→pelanggan untuk menghitung `requests`; ekspor CSV, tren 6–12 bulan, top 10 pemakaian; ringkasan pemakaian masih membaca maks. 1.000 baris/bulan; notifikasi admin untuk pesanan baru; pajak; add-on (`subscription_items`). Dashboard lama tetap memakai 200 baris terbaru; KPI langganan dihitung di database (view `billing_kpi`).

@@ -11,6 +11,8 @@ Cloudflare memberi tanda lewat banner "Update your Wrangler configuration with t
 |---|---|---|
 | Flag operasional, tidak rahasia | `wrangler.jsonc` → `vars` (ikut git) | `ALLOWED_ORIGIN`, `REQUIRE_MFA`, `CSP_REPORT_ONLY`, `DIAG` |
 | Mengungkap backend / data pribadi | **Secret** (tidak ikut git, tidak tampak lagi setelah disimpan) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `NOTIFY_TO`, `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET`, `BREVO_API_KEY`, `NOTIFY_WEBHOOK_URL`, `CF_API_TOKEN` |
+| Rahasia penerima pemakaian | **Secret** | `USAGE_INGEST_SECRET` (min. 24 karakter, acak) |
+| Pengaturan siklus langganan (opsional, bawaan di kode) | Variabel biasa di dashboard | `BILLING_GRACE_DAYS` (7), `BILLING_EXPIRE_DAYS` (30, 0=nonaktif), `BILLING_RENEW_LEAD_DAYS` (7), `BILLING_MAX_CALLS` (45) |
 | Publik tapi bukan bagian git | Variabel biasa di dashboard (dilindungi `keep_vars`) | `TURNSTILE_SITE_KEY`, `NOTIFY_FROM`, `CF_ZONE_ID`, `CF_BEACON_TOKEN` |
 
 `"keep_vars": true` (sudah ada di `wrangler.jsonc`) menjaga variabel dashboard yang tidak ditulis di berkas itu. Catatan: variabel yang **ada** di

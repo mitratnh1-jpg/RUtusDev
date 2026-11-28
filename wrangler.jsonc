@@ -22,6 +22,9 @@
   // Chatbot "Asisten RUtusdev" memakai Cloudflare Workers AI (tanpa API key). Kuota gratis dihitung harian; bila habis/mati,
   // chatbot otomatis memakai FAQ bawaan (shared/chatFaq.ts). Opsional (variabel biasa): CHAT_MODEL, CHAT_ENABLED="false".
   "ai": { "binding": "AI" },
+  // Siklus langganan harian (worker/lifecycle.ts): tagihan perpanjangan, past_due, penangguhan, berhenti akhir periode, peringatan pemakaian.
+  // 20:00 UTC = 03:00 WIB. Pengaturan opsional (variabel/secret): BILLING_GRACE_DAYS (7), BILLING_EXPIRE_DAYS (30, 0=nonaktif), BILLING_RENEW_LEAD_DAYS (7), BILLING_MAX_CALLS (45).
+  "triggers": { "crons": ["0 20 * * *"] },
   // Cloudflare menjadikan berkas ini sumber kebenaran: setiap `wrangler deploy` MENGGANTI seluruh set vars di dashboard dengan isi
   // blok "vars" di bawah. Itu sebabnya variabel yang hanya diisi lewat dashboard "hilang" setiap deploy.
   // keep_vars = true mencegah penghapusan itu (variabel dashboard yang TIDAK ada di berkas ini dibiarkan).

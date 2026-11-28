@@ -12,6 +12,16 @@ const ask = (msg: string, def = '') => { const v = prompt(msg, def); return v ==
 
 export function BillingKpi({ onNav }: { onNav: (k: string) => void }) {
   const { data, err } = useLoad(() => api<Row>('billing_summary'), []);
+  const [run, setRun] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: '' });
+  // Jalankan siklus langganan sekarang (sama dengan cron harian 03:00 WIB). Hanya admin; dicatat di log audit.
+  async function runNow() {
+    if (!confirm('Jalankan pemeriksaan langganan sekarang? (tagihan perpanjangan, jatuh tempo, penangguhan, peringatan pemakaian)')) return;
+    setRun({ busy: true, msg: '' });
+    try {
+      const r = await api<Row>('billing_run', { method: 'POST', json: {} });
+      setRun({ busy: false, msg: `Selesai: ${r.invoices} tagihan baru · ${r.past_due} lewat jatuh tempo · ${r.suspended} ditangguhkan · ${r.cancelled} berhenti · ${r.expired} kedaluwarsa · ${r.alerts} peringatan pemakaian${r.truncated ? ' · belum tuntas (batas panggilan), jalankan lagi besok' : ''}${r.errors?.length ? ` · galat: ${r.errors.slice(0, 2).join('; ')}` : ''}` });
+    } catch (e) { setRun({ busy: false, msg: errMsg(e) }); }
+  }
   if (err) return <p className="dim">Ringkasan langganan belum tersedia: {err}</p>;
   if (!data) return null;
   const k: [string, string | number, string, number | undefined, string, string, string][] = [
@@ -28,6 +38,9 @@ export function BillingKpi({ onNav }: { onNav: (k: string) => void }) {
         <div key={l} className={'kpi' + (w ? ' warn' : '')} style={{ cursor: 'pointer' }} onClick={() => onNav(to)}>
           <div className="kh"><small>{l}</small><span className={'chip ' + tone}><Icon n={ic} /></span></div><b>{v}</b><span>{s}</span>
         </div>))}</div>
+      <p className="dim" style={{ margin: '10px 0 0' }}>
+        <button className="g" disabled={run.busy} onClick={runNow}>{run.busy ? 'Memproses…' : 'Jalankan pemeriksaan langganan'}</button> {run.msg}
+      </p>
     </>
   );
 }

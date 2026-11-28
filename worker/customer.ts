@@ -7,6 +7,7 @@
 //    tidak pernah dari body/query. Harga, status, dan pembayaran tidak pernah dipercaya dari browser.
 import type { Env } from './index';
 import { sendMail as brevoMail } from './mail';
+import { runBilling, AUTO } from './lifecycle';
 import { METRICS, METRIC_KEYS, LIMIT_FLAGS, PASSWORD_MIN, PASSWORD_MAX } from '../shared/billing';
 
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> } | undefined;
@@ -300,7 +301,7 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
 
 // ================= ADMIN =================
 // Dipanggil dari adminHandle setelah autentikasi, MFA, dan pemeriksaan hak akses grup "billing" (rwd: admin, r: viewer).
-export const BILLING_TABLES = new Set(['billing_summary', 'plans', 'customers', 'orders', 'subscriptions', 'billing_invoices', 'usage']);
+export const BILLING_TABLES = new Set(['billing_summary', 'plans', 'customers', 'orders', 'subscriptions', 'billing_invoices', 'usage', 'billing_run']);
 const PER = 20;
 async function list(env: Env, d: Deps, url: URL, path: string): Promise<Response> {
   const n = Math.floor(Number(url.searchParams.get('page'))), page = n >= 1 ? Math.min(n, 100000) : 1;
@@ -354,6 +355,13 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
   const patch = (path: string, body: Row) => d.sb(env, path, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(body) });
   const first = async (r: Response): Promise<Row | null> => { const x = r.ok ? await r.json().catch(() => []) : []; return Array.isArray(x) && x[0] ? x[0] : null; };
   const note = (b: Row | null, min = 0) => { const n = d.clean(b?.note, 300); return n.length >= min ? n : null; };
+
+  if (table === 'billing_run') { // jalankan siklus langganan sekarang (sama dengan cron harian); admin saja
+    if (M !== 'POST') return d.json({ error: 'method' }, 405);
+    const res = await runBilling(env, d.sb);
+    await audit('run', 'billing', undefined, JSON.stringify({ ...res, errors: res.errors.slice(0, 3) }).slice(0, 280), res.errors.length ? 'failure' : 'success');
+    return d.json(res);
+  }
 
   if (table === 'billing_summary' && M === 'GET') {
     const [k, u] = await Promise.all([q<Row>(env, d, 'billing_kpi?select=*&limit=1'), usageSummary(env, d, jktMonth())]);
@@ -455,7 +463,7 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
       const n = note(b, 3); if (!n) return d.json({ error: 'note_required', detail: 'Isi catatan alasan aktivasi (min. 3 karakter).' }, 422);
       if (!['pending', 'suspended', 'past_due'].includes(s.status)) return d.json({ error: 'conflict', detail: `Status ${s.status} tidak bisa diaktifkan.` }, 409);
       const stale = !s.period_end || new Date(s.period_end) <= now, ps = stale ? now : new Date(s.period_start), pe = stale ? addMonths(now, 1) : new Date(s.period_end);
-      const r = await first(await patch(`subscriptions?id=eq.${id}&status=eq.${s.status}`, { status: 'active', suspended_reason: null, period_start: ps.toISOString(), period_end: pe.toISOString(), next_billing_at: pe.toISOString() }));
+      const r = await first(await patch(`subscriptions?id=eq.${id}&status=eq.${s.status}`, { status: 'active', suspended_reason: null, suspended_at: null, period_start: ps.toISOString(), period_end: pe.toISOString(), next_billing_at: pe.toISOString() }));
       if (!r) return d.json({ error: 'conflict' }, 409);
       if (s.order_id) await patch(`orders?id=eq.${s.order_id}&status=eq.awaiting_payment`, { status: 'approved' });
       await audit('activate', 'subscriptions', id, n);
@@ -464,7 +472,7 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
     if (action === 'suspend') {
       const n = note(b, 3); if (!n) return d.json({ error: 'note_required', detail: 'Isi alasan penangguhan (min. 3 karakter).' }, 422);
       if (!['pending', 'active', 'past_due'].includes(s.status)) return d.json({ error: 'conflict', detail: `Status ${s.status} tidak bisa ditangguhkan.` }, 409);
-      const r = await first(await patch(`subscriptions?id=eq.${id}&status=eq.${s.status}`, { status: 'suspended', suspended_reason: n }));
+      const r = await first(await patch(`subscriptions?id=eq.${id}&status=eq.${s.status}`, { status: 'suspended', suspended_reason: n, suspended_at: now.toISOString() }));
       if (!r) return d.json({ error: 'conflict' }, 409);
       await audit('suspend', 'subscriptions', id, n);
       return d.json({ ok: true });
@@ -532,11 +540,14 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
       // Aktivasi/perpanjangan HANYA saat tagihan berpindah ke lunas (filter status=neq.paid di atas menjamin sekali saja).
       if (full && inv.subscription_id) {
         const s = (await q<Row>(env, d, `subscriptions?id=eq.${inv.subscription_id}&select=*&limit=1`))?.[0];
-        if (s && ['pending', 'active', 'past_due', 'trialing'].includes(s.status)) {
+        // Langganan yang ditangguhkan OTOMATIS (cron, alasan diawali "otomatis:") aktif kembali saat tagihan lunas; penangguhan manual admin tidak.
+        const autoSus = s?.status === 'suspended' && typeof s.suspended_reason === 'string' && s.suspended_reason.startsWith(AUTO);
+        if (s && (['pending', 'active', 'past_due', 'trialing'].includes(s.status) || autoSus)) {
           let ps2: Date, pe2: Date;
-          if (s.status === 'pending' || !s.period_end) { ps2 = now; pe2 = addMonths(now, 1); await patch(`billing_invoices?id=eq.${id}`, { period_start: ymd(ps2), period_end: ymd(pe2) }); }
-          else { ps2 = new Date(s.period_start || now); pe2 = new Date(Math.max(new Date(s.period_end).getTime(), inv.period_end ? new Date(`${inv.period_end}T00:00:00Z`).getTime() : 0)); }
-          await patch(`subscriptions?id=eq.${s.id}`, { status: 'active', suspended_reason: null, period_start: ps2.toISOString(), period_end: pe2.toISOString(), next_billing_at: pe2.toISOString() });
+          const invEnd = inv.period_end ? new Date(`${inv.period_end}T00:00:00Z`) : null, invStart = inv.period_start ? new Date(`${inv.period_start}T00:00:00Z`) : null;
+          if (s.status === 'pending' || !s.period_end || !invEnd || invEnd <= now) { ps2 = now; pe2 = addMonths(now, 1); await patch(`billing_invoices?id=eq.${id}`, { period_start: ymd(ps2), period_end: ymd(pe2) }); } // tagihan pertama atau periode sudah lewat: mulai bulan baru dari sekarang
+          else { pe2 = new Date(Math.max(new Date(s.period_end).getTime(), invEnd.getTime())); ps2 = invStart && invStart > new Date(s.period_start || 0) ? invStart : new Date(s.period_start || now); }
+          await patch(`subscriptions?id=eq.${s.id}`, { status: 'active', suspended_reason: null, suspended_at: null, period_start: ps2.toISOString(), period_end: pe2.toISOString(), next_billing_at: pe2.toISOString() });
           if (s.order_id) await patch(`orders?id=eq.${s.order_id}&status=eq.awaiting_payment`, { status: 'paid' });
           activated = true;
         }

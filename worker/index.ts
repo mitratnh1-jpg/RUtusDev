@@ -6,6 +6,7 @@ import { secure } from './security';
 import { PROJECT_EMBED, PROJECT_LIST_COLS, shapeProject } from './projects';
 import { sendMail } from './mail';
 import { customerApi, billingAdmin, BILLING_TABLES, type Deps as BillingDeps } from './customer';
+import { runBilling, usageIngest } from './lifecycle';
 
 export interface Env {
   ASSETS: Fetcher; MEDIA: R2Bucket;
@@ -23,6 +24,8 @@ export interface Env {
   AI?: AiBinding; CHAT_MODEL?: string; CHAT_ENABLED?: string; // chatbot: Workers AI (binding "ai"); CHAT_ENABLED="false" mematikan AI
   // Cloudflare Images binding: ubah ukuran & format (AVIF/WebP) gambar saat disajikan. Tidak ada = sajikan berkas asli.
   IMAGES?: { input(s: ReadableStream): { transform(o: { width?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
+  // Siklus langganan (worker/lifecycle.ts): rahasia penerima pemakaian (min. 24 karakter) + pengaturan cron (semua opsional, ada nilai bawaan)
+  USAGE_INGEST_SECRET?: string; BILLING_GRACE_DAYS?: string; BILLING_EXPIRE_DAYS?: string; BILLING_RENEW_LEAD_DAYS?: string; BILLING_MAX_CALLS?: string;
   REQUIRE_MFA?: string; // "1" = admin wajib MFA (akun tanpa MFA hanya bisa membuka tab Keamanan untuk mengaktifkannya)
   DIAG?: string; // "1" = aktifkan /api/diag (diagnostik sementara, tanpa membocorkan kunci)
   CSP_REPORT_ONLY?: string; // "1" = CSP hanya dilaporkan (tidak memblokir); selain itu/tidak diset = diberlakukan
@@ -135,7 +138,7 @@ const GROUP: Record<string, string> = {
   leads: 'crm', organizations: 'crm', contacts: 'crm', deals: 'crm', interactions: 'crm', tasks: 'crm', projects_delivery: 'crm',
   proposals: 'finance', invoices: 'finance', activity_logs: 'logs',
   // Portal pelanggan & penagihan (worker/customer.ts). Tulis = admin saja; viewer hanya baca.
-  billing_summary: 'billing', plans: 'billing', customers: 'billing', orders: 'billing', subscriptions: 'billing', billing_invoices: 'billing', usage: 'billing',
+  billing_summary: 'billing', plans: 'billing', customers: 'billing', orders: 'billing', subscriptions: 'billing', billing_invoices: 'billing', usage: 'billing', billing_run: 'billing',
 };
 const can = (role: string, group: string, lv: Level) => (PERM[role]?.[group] || '').includes(lv);
 const LEVEL: Record<string, Level> = { GET: 'r', POST: 'w', PUT: 'w', PATCH: 'w', DELETE: 'd' };
@@ -781,6 +784,7 @@ const handler = {
       if (pathname === '/api/auth/refresh') return req.method === 'POST' ? adminRefresh(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/login') return req.method === 'POST' ? adminLogin(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/mfa') return req.method === 'POST' ? adminMfa(req, env) : json({ error: 'method' }, 405);
+      if (pathname === '/api/usage/ingest') return req.method === 'POST' ? usageIngest(req, env, billingDeps) : json({ error: 'method' }, 405);
       if (pathname.startsWith('/api/customer/')) return customerApi(req, env, pathname.slice(14).split('/').filter(Boolean), billingDeps);
       if (pathname.startsWith('/api/admin/')) return admin(req, env, pathname.slice(11).split('/').filter(Boolean), ctx);
       if (pathname.startsWith('/media/') && req.method === 'GET') return media(req, env, ctx, pathname.slice(7));
@@ -800,6 +804,10 @@ const handler = {
 
 // Semua respons (termasuk aset statis) diberi header keamanan.
 export default {
+  // Cron harian (wrangler.jsonc → triggers.crons): siklus langganan, tagihan perpanjangan, peringatan pemakaian.
+  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runBilling(env, sb).then(r => console.log('billing cron', JSON.stringify(r))).catch(e => console.error('billing cron gagal', e)));
+  },
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url), host = url.hostname.toLowerCase();
     // HTTP -> HTTPS: HSTS tidak melindungi kunjungan HTTP pertama, jadi alihkan permanen (308 menjaga metode & body).
