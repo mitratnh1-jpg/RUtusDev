@@ -3,7 +3,7 @@ import './auth-card.css';
 
 export type AuthMode = 'login' | 'register';
 
-// Kartu Masuk / Daftar: dua panel form + satu panel gelap bergambar logo RUtusdev yang bergeser (pola SPMB).
+// Kartu Masuk / Daftar: dua panel form + satu panel biru (warna sama dengan form Kontak) berlogo RUtusdev yang bergeser (pola SPMB).
 // Hanya presentasi; seluruh logika ada di Auth.tsx. Gaya & animasi ada di auth-card.css.
 // Panel yang tidak aktif dibuat `inert` lewat properti DOM (React 18 belum menangani atribut inert), jadi tidak bisa difokus/dibaca pembaca layar.
 function Pane({ name, active, children }: { name: AuthMode; active: boolean; children: ReactNode }) {
