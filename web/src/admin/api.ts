@@ -9,8 +9,46 @@ declare global {
 let token = sessionStorage.getItem('t') || '';
 let onExpire: () => void = () => {};
 export const getToken = () => token;
-export const setToken = (t: string) => { token = t; if (t) sessionStorage.setItem('t', t); else sessionStorage.removeItem('t'); };
+// Sesi: token akses (±1 jam) di sessionStorage; refresh token + waktu login di localStorage agar tetap masuk setelah tab/browser ditutup, maksimal 7 hari sejak login.
+const RT = 'rt', T0 = 'rt_t0', MAX_SESSION = 7 * 864e5;
+const refreshOk = () => { try { const t0 = Number(localStorage.getItem(T0)); return !!localStorage.getItem(RT) && t0 > 0 && Date.now() - t0 < MAX_SESSION; } catch { return false; } };
+export const hasSession = () => !!token || refreshOk();
+const dropRefresh = () => { try { localStorage.removeItem(RT); localStorage.removeItem(T0); } catch { /* penyimpanan diblokir */ } };
+export const setToken = (t: string) => { token = t; if (t) sessionStorage.setItem('t', t); else { sessionStorage.removeItem('t'); dropRefresh(); } };
+// Dipakai saat login/MFA: simpan token akses + refresh token. fresh = login baru (memulai jam 7 hari); false = penggantian sesi di tengah jalan (mis. setelah aktivasi MFA).
+export const setSession = (d: { access_token: string; refresh_token?: string | null }, fresh = true) => {
+  token = d.access_token; sessionStorage.setItem('t', d.access_token);
+  try { if (d.refresh_token) { localStorage.setItem(RT, d.refresh_token); if (fresh || !localStorage.getItem(T0)) localStorage.setItem(T0, String(Date.now())); } } catch { /* penyimpanan diblokir */ }
+};
 export const setOnExpire = (f: () => void) => { onExpire = f; };
+
+// Perpanjang diam-diam. Satu proses sekaligus (refresh token berotasi, pemakaian ganda bisa mencabut sesi).
+let pending: Promise<boolean> | null = null;
+function refresh(): Promise<boolean> {
+  if (pending) return pending;
+  if (!refreshOk()) { dropRefresh(); return Promise.resolve(false); }
+  pending = (async () => {
+    try {
+      const r = await fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: localStorage.getItem(RT) }) });
+      if (r.status === 401 || r.status === 403) { dropRefresh(); return false; }
+      if (!r.ok) return false; // gangguan sementara: refresh token dipertahankan
+      const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string | null };
+      if (!d.access_token) return false;
+      setSession({ access_token: d.access_token, refresh_token: d.refresh_token }, false);
+      return true;
+    } catch { return false; } finally { pending = null; }
+  })();
+  return pending;
+}
+// fetch dengan token admin; bila 401, coba perpanjang sesi sekali lalu ulangi.
+async function authFetch(url: string, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<Response> {
+  const go = () => fetch(url, { ...init, headers: { ...init.headers, Authorization: 'Bearer ' + token } });
+  if (!token && !(await refresh())) expired();
+  let r = await go();
+  if (r.status === 401 && (await refresh())) r = await go();
+  if (r.status === 401) expired();
+  return r;
+}
 
 export type Page<T> = { rows: T[]; total: number; page: number; per: number };
 type Opt = { method?: string; json?: unknown; body?: BodyInit };
@@ -22,24 +60,21 @@ async function fail(r: Response): Promise<never> {
 }
 
 export async function api<T = any>(path: string, o: Opt = {}): Promise<T> {
-  const r = await fetch('/api/admin/' + path, { method: o.method || 'GET', body: o.json ? JSON.stringify(o.json) : o.body,
-    headers: { Authorization: 'Bearer ' + token, ...(o.json ? { 'Content-Type': 'application/json' } : {}) } });
-  if (r.status === 401) expired();
+  const r = await authFetch('/api/admin/' + path, { method: o.method || 'GET', body: o.json ? JSON.stringify(o.json) : o.body,
+    headers: o.json ? { 'Content-Type': 'application/json' } : {} });
   if (!r.ok) await fail(r);
   return (await r.json().catch(() => ({}))) as T;
 }
 
 export async function upload(file: File, alt = ''): Promise<{ object_key: string }> {
-  const r = await fetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: file, headers: { Authorization: 'Bearer ' + token } });
-  if (r.status === 401) expired();
+  const r = await authFetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: file });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error === 'type' ? 'Hanya PNG/JPG/WebP/GIF' : d.error === 'size' ? 'Maks 5 MB' : d.detail || d.error || String(r.status));
   return Array.isArray(d) ? d[0] : d;
 }
 
 export async function downloadPdf(kind: string, id: string, name: string): Promise<void> {
-  const x = await fetch(`/api/admin/pdf/${kind}/${id}`, { headers: { Authorization: 'Bearer ' + token } });
-  if (x.status === 401) expired();
+  const x = await authFetch(`/api/admin/pdf/${kind}/${id}`);
   if (!x.ok) { const d = await x.json().catch(() => ({})); throw new Error(x.status === 403 ? d.detail || 'Akses ditolak.' : 'Gagal membuat PDF'); }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(await x.blob()); a.download = name + '.pdf'; a.click();

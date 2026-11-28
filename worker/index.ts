@@ -187,7 +187,7 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
   const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: 'POST',
     headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, ...(captcha ? { gotrue_meta_security: { captcha_token: captcha } } : {}) }) });
-  const d = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; user?: { id?: string } };
+  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
   const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
   if (!r.ok || !d.access_token || !uid) {
     await log(env, req, null, 'login', 'auth', undefined, 'failure', email);
@@ -206,7 +206,7 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
   if (fs === null) return json({ error: 'auth' }, 502);
   if (fs.length) return json({ mfa_required: true, factor_id: fs[0], mfa_token: d.access_token });
   await log(env, req, uid, 'login', 'auth', undefined, 'success', `role=${p[0].role}`);
-  return json({ access_token: d.access_token, expires_in: d.expires_in ?? 3600 });
+  return json({ access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600 });
 }
 
 const authApi = (env: Env, path: string, token: string, init: RequestInit = {}) =>
@@ -219,14 +219,14 @@ async function verifiedFactors(env: Env, token: string): Promise<string[] | null
   return (u.factors || []).filter(f => f.status === 'verified' && f.factor_type === 'totp' && UUID.test(String(f.id))).map(f => f.id);
 }
 // Tantang + verifikasi kode TOTP di Supabase. Berhasil → sesi baru level aal2.
-async function mfaVerify(env: Env, token: string, factor: string, code: string): Promise<{ access_token: string; expires_in: number; uid: string } | null> {
+async function mfaVerify(env: Env, token: string, factor: string, code: string): Promise<{ access_token: string; refresh_token: string | null; expires_in: number; uid: string } | null> {
   const c = await authApi(env, `factors/${factor}/challenge`, token, { method: 'POST', body: '{}' }).catch(() => null);
   const ch = c && c.ok ? ((await c.json().catch(() => ({}))) as { id?: string }) : {};
   if (!ch.id) return null;
   const v = await authApi(env, `factors/${factor}/verify`, token, { method: 'POST', body: JSON.stringify({ challenge_id: ch.id, code }) }).catch(() => null);
   if (!v || !v.ok) return null;
-  const d = (await v.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; user?: { id?: string } };
-  return d.access_token && d.user?.id && UUID.test(d.user.id) ? { access_token: d.access_token, expires_in: d.expires_in ?? 3600, uid: d.user.id } : null;
+  const d = (await v.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
+  return d.access_token && d.user?.id && UUID.test(d.user.id) ? { access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600, uid: d.user.id } : null;
 }
 // Langkah 2 login: kode TOTP. Menukar token aal1 dengan token aal2.
 async function adminMfa(req: Request, env: Env): Promise<Response> {
@@ -244,7 +244,7 @@ async function adminMfa(req: Request, env: Env): Promise<Response> {
   const p = (await sb(env, `admin_profiles?user_id=eq.${res.uid}&select=role`).then(x => x.json())) as { role: string }[];
   if (!Array.isArray(p) || !p[0] || !PERM[p[0].role]) { await log(env, req, res.uid, 'mfa', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401); }
   await log(env, req, res.uid, 'login', 'auth', undefined, 'success', `role=${p[0].role} mfa`);
-  return json({ access_token: res.access_token, expires_in: res.expires_in });
+  return json({ access_token: res.access_token, refresh_token: res.refresh_token, expires_in: res.expires_in });
 }
 
 function pick(cfg: Cfg, body: Record<string, unknown>) {
@@ -327,7 +327,7 @@ async function security(req: Request, env: Env, me: Me, what?: string, sub?: str
       const res = await mfaVerify(env, me.token, factor, code);
       if (!res) { await log(env, req, me.id, 'mfa', 'auth', undefined, 'failure', 'kode MFA salah saat pengaktifan'); return json({ error: 'invalid' }, 401); }
       await log(env, req, me.id, 'mfa_enable', 'auth');
-      return json({ access_token: res.access_token, expires_in: res.expires_in });
+      return json({ access_token: res.access_token, refresh_token: res.refresh_token, expires_in: res.expires_in });
     }
     if (req.method === 'DELETE' && sub && UUID.test(sub)) {
       if (env.REQUIRE_MFA === '1') return json({ error: 'forbidden', detail: 'MFA diwajibkan (REQUIRE_MFA=1). Ubah dulu pengaturan itu bila memang ingin menonaktifkan.' }, 403);
@@ -429,6 +429,29 @@ async function backfillSlugs(env: Env, tables: string[]): Promise<void> {
   }
   await caches.default.delete(new Request(env.ALLOWED_ORIGIN + '/api/public/content')).catch(() => false);
 }
+// Perpanjang sesi admin tanpa kata sandi: token akses tetap singkat (±1 jam), refresh token Supabase berotasi tiap dipakai.
+// Batas total sesi 7 hari dijaga klien (web/src/admin/api.ts) dan idealnya juga di Supabase → Authentication → Sessions → Time-box. Peran admin diperiksa ulang tiap perpanjangan.
+async function adminRefresh(req: Request, env: Env): Promise<Response> {
+  const origin = req.headers.get('Origin');
+  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
+  if (await overLimit(env.RATE_LIMITER_ADMIN, reqIp(req), 'refresh', 60)) return json({ error: 'rate_limited' }, 429);
+  const raw = await req.text();
+  if (raw.length > 2000) return json({ error: 'too_large' }, 413);
+  let b: Record<string, unknown>;
+  try { b = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
+  const rt = clean(b.refresh_token, 400);
+  if (!/^[A-Za-z0-9_-]{6,400}$/.test(rt)) return json({ error: 'invalid' }, 401);
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: rt }) });
+  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
+  const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
+  if (!r.ok || !d.access_token || !uid) return r.status === 429 ? json({ error: 'rate_limited' }, 429) : json({ error: 'invalid' }, 401);
+  const pr = await sb(env, `admin_profiles?user_id=eq.${uid}&select=role`);
+  const p = (pr.ok ? await pr.json().catch(() => null) : null) as { role: string }[] | null;
+  if (!Array.isArray(p)) return json({ error: 'auth' }, 502);
+  if (!p[0] || !PERM[p[0].role]) { await log(env, req, uid, 'refresh', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401); }
+  return json({ access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600 });
+}
+
 async function admin(req: Request, env: Env, parts: string[], ctx: ExecutionContext): Promise<Response> {
   const res = await adminHandle(req, env, parts);
   if (req.method !== 'GET' && res.ok && PUBLIC_TABLES.has(parts[0] || '')) ctx.waitUntil(purgePublic(req, env));
@@ -756,6 +779,7 @@ const handler = {
       });
       if (pathname === '/api/diag' && req.method === 'GET' && env.DIAG === '1') return diag(env);
       if (pathname === '/api/leads') return req.method === 'POST' ? handleLead(req, env, ctx) : json({ error: 'method' }, 405);
+      if (pathname === '/api/auth/refresh') return req.method === 'POST' ? adminRefresh(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/login') return req.method === 'POST' ? adminLogin(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/mfa') return req.method === 'POST' ? adminMfa(req, env) : json({ error: 'method' }, 405);
       if (pathname.startsWith('/api/customer/')) return customerApi(req, env, pathname.slice(14).split('/').filter(Boolean), billingDeps);

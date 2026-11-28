@@ -43,6 +43,13 @@ function Nav() {
     document.addEventListener('click', close); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
   }, [dd]);
+  // Menu seluler & dropdown katalog menutup otomatis begitu halaman digulir (ambang 8px agar getaran kecil/perubahan address bar tidak menutupnya).
+  useEffect(() => {
+    if (!open && !dd) return;
+    const y0 = window.scrollY, f = () => { if (Math.abs(window.scrollY - y0) > 8) { setOpen(false); setDd(false); } };
+    window.addEventListener('scroll', f, { passive: true });
+    return () => window.removeEventListener('scroll', f);
+  }, [open, dd]);
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('[data-nav]'));
     let cur = 'dark';
@@ -485,6 +492,19 @@ function ChatLoader({ wa, email, services }: { wa: string; email: string; servic
 export default function App() {
   const { c, loading } = useContentState(), s = c?.settings, h = s?.hero ?? {}, ct = s?.contact ?? {};
   useReveal(loading ? 'loading' : c);  // jalan lagi saat skeleton diganti konten asli
+  // Tautan dari halaman lain (mis. /#contact): peramban menggulir sebelum React membuat bagian itu, jadi halaman tetap di Hero.
+  // Gulir ke target begitu ada, ulangi singkat selagi tata letak bergeser (skeleton → konten), dan berhenti bila pengguna mulai menggulir sendiri.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    let n = 0;
+    const jump = () => { const el = document.getElementById(id); if (el && Math.abs(el.getBoundingClientRect().top - 84) > 6) el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }); };
+    const stop = () => window.clearInterval(t);
+    const t = window.setInterval(() => { jump(); if (++n >= 10) stop(); }, 250);
+    jump();
+    window.addEventListener('wheel', stop, { once: true, passive: true }); window.addEventListener('touchstart', stop, { once: true, passive: true }); window.addEventListener('keydown', stop, { once: true });
+    return () => { stop(); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); };
+  }, [loading]);
   const wa = /^\d{6,16}$/.test(ct.whatsapp || '') ? ct.whatsapp! : CONTACT.whatsapp;  // pengaturan situs menimpa; bila kosong memakai nomor resmi
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email || '') ? ct.email! : CONTACT.email;
   const testi = (c?.testimonials ?? []).slice(0, 2);

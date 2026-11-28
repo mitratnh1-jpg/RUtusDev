@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { setToken, errMsg } from './api';
+import { setSession, errMsg } from './api';
 import { Icon } from './icons';
 
 const siteKey = window.CFG?.TURNSTILE_SITE_KEY && !/^GANTI/i.test(window.CFG.TURNSTILE_SITE_KEY) ? window.CFG.TURNSTILE_SITE_KEY : '';
@@ -44,7 +44,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
       if (!r.ok) { setErr(r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : r.status === 502 ? 'Layanan autentikasi sedang bermasalah. Coba lagi.' : 'Email atau password salah.'); return; }
       setPw('');
       if (d.mfa_required) { setMfa({ token: d.mfa_token, factor: d.factor_id }); setCode(''); return; }
-      setToken(d.access_token); onDone();
+      setSession(d); onDone();
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   }
 
@@ -53,7 +53,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
     try {
       const { r, d } = await post('/api/auth/mfa', { token: mfa.token, factor_id: mfa.factor, code });
       if (!r.ok) { setErr(r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : 'Kode salah atau kedaluwarsa.'); setCode(''); return; }
-      setToken(d.access_token); onDone();
+      setSession(d); onDone();
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   }
 

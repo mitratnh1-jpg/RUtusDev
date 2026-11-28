@@ -36,6 +36,12 @@ Keduanya boleh aktif bersamaan. Uji: kirim form di situs, cek inbox dan tab Pros
 - Login admin langsung ke Supabase Auth, jadi Worker tidak bisa membatasinya. Perlindungannya: di Supabase → Authentication → **Attack Protection** aktifkan **CAPTCHA (Turnstile)** dengan secret yang sama
   (halaman login sudah mengirim token), dan cek **Rate Limits** bawaan Auth. Matikan **Allow new users to sign up**.
 
+## Sesi login admin (maksimal 7 hari)
+- Token akses tetap singkat (±1 jam, default Supabase). Panel memperpanjangnya diam-diam lewat `POST /api/auth/refresh` (refresh token berotasi, peran admin dicek ulang tiap kali). Refresh token disimpan di `localStorage`; klien menolak perpanjangan setelah 7 hari sejak login.
+- Sesi MFA tetap aal2 saat diperpanjang. "Keluar semua perangkat" (tab Keamanan) mencabut semua sesi; "Keluar" menghapus token di perangkat itu.
+- Disarankan juga di Supabase → Authentication → Sessions: **Time-box user sessions = 7 hari** (paket Pro) agar batas 7 hari ditegakkan server. Jangan menaikkan *JWT expiry* ke 1 minggu: token akses yang bocor tidak bisa dicabut sebelum habis.
+- Batas percobaan login (5/menit/IP, `RATE_LIMITER`) tidak berubah.
+
 ## Analytics
 Cloudflare Web Analytics (tanpa cookie): Cloudflare → Analytics & Logs → Web Analytics → tambah situs → salin token (32 karakter hex) ke
 `CF_BEACON_TOKEN` di `wrangler.jsonc` **dan** `VITE_CF_BEACON_TOKEN` di `web/.env`. Beacon dipasang di landing page dan halaman artikel/proyek.

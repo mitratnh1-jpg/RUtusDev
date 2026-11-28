@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, getToken, setToken, setOnExpire, errMsg } from './api';
+import { api, getToken, hasSession, setToken, setOnExpire, errMsg } from './api';
 import { T, GRP, L } from './meta';
 import Login from './Login';
 import Crud from './Crud';
@@ -11,7 +11,7 @@ import { Icon, TAB_ICON, NAV_GROUPS } from './icons';
 import type { Can, Me } from './types';
 
 export default function App() {
-  const [authed, setAuthed] = useState(!!getToken());
+  const [authed, setAuthed] = useState(hasSession());
   const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false);
 
   const logout = useCallback(() => { setToken(''); setMe(null); setAuthed(false); }, []);

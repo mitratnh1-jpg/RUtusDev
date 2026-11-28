@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { api, setToken, errMsg, type Page } from './api';
+import { api, setSession, errMsg, type Page } from './api';
 import { L, T, fdt } from './meta';
 import { ACT, ACT2, ENT, uaShort } from './util';
 import { Pager, useLoad, Status } from './ui';
@@ -18,7 +18,7 @@ function Mfa({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const start = () => run(async () => { setEnr(await api('security/mfa/enroll', { method: 'POST' })); setCode(''); });
   const verify = (e: FormEvent) => { e.preventDefault(); if (!enr) return; run(async () => {
     const d = await api<{ access_token: string }>('security/mfa/verify', { method: 'POST', json: { factor_id: enr.factor_id, code } });
-    setToken(d.access_token); setEnr(null); onChanged();
+    setSession(d, false); setEnr(null); onChanged();
   }); };
   const off = (id: string) => confirm('Nonaktifkan MFA? Akun hanya dilindungi kata sandi.') && run(async () => { await api('security/mfa/' + id, { method: 'DELETE' }); onChanged(); });
   const d = st.data, verified = d?.factors.find(f => f.status === 'verified');
