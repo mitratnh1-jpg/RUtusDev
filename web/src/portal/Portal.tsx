@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { hasToken, setToken, setOnExpire, get, post } from './api';
-import { Login, Register, Forgot, Resend, Verify, Reset } from './Auth';
+import { AuthScreen, Forgot, Resend, Verify, Reset } from './Auth';
 import { Dashboard, Plans, Orders, Invoices } from './Account';
 
 // Portal pelanggan di /portal/*. Terpisah dari panel admin (/admin/): token, endpoint, dan tabel berbeda.
@@ -24,7 +24,7 @@ export default function Portal() {
   if (path === '/portal/verify') body = <Verify go={go} />;
   else if (path === '/portal/reset') body = <Reset go={go} />;
   else if (!authed || isPublic) {
-    body = path === '/portal/register' ? <Register go={go} /> : path === '/portal/lupa' ? <Forgot go={go} /> : path === '/portal/kirim-ulang' ? <Resend go={go} /> : <Login go={go} onAuthed={onAuthed} />;
+    body = path === '/portal/lupa' ? <Forgot go={go} /> : path === '/portal/kirim-ulang' ? <Resend go={go} /> : <AuthScreen mode={path === '/portal/register' ? 'register' : 'login'} go={go} onAuthed={onAuthed} />;
   } else body = path === '/portal/paket' ? <Plans /> : path === '/portal/pesanan' ? <Orders /> : path === '/portal/tagihan' ? <Invoices /> : <Dashboard name={name || 'pelanggan'} go={go} />;
 
   return (

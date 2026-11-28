@@ -80,7 +80,7 @@ function Nav() {
         {links.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
       </nav>
       <div className="nav-actions">
-        <a className="btn btn-ghost" href="/admin/">Masuk</a>
+        <a className="btn btn-ghost" href="/portal">Masuk</a>
         <a className="btn btn-blue" href="#contact">Hubungi kami</a>
         <button className="burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><i /><i /><i /></button>
       </div>

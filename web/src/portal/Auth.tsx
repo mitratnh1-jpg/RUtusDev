@@ -2,21 +2,28 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useTurnstileKey } from '../turnstile';
 import { post, setToken, errText, ApiError } from './api';
 import { PASSWORD_MIN, PASSWORD_MAX } from '../../../shared/billing';
+import { AuthCard, type AuthMode } from './AuthCard';
 
 // Widget Turnstile per formulir. Server memeriksa "action" (register/recover/resend); login meneruskan token ke Supabase (tanpa action).
-function useCaptcha(action?: string) {
+// `active` = panel formulir sedang tampil (kartu Masuk/Daftar memuat dua formulir sekaligus): widget dirender saat pertama aktif,
+// dan token disegarkan tiap panel aktif lagi karena token hanya berlaku sekali / singkat.
+function useCaptcha(action?: string, active = true) {
   const { key, state } = useTurnstileKey();
   const box = useRef<HTMLDivElement>(null), wid = useRef<string>();
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
-    if (state !== 'ready') return;
+    if (state !== 'ready' || !active) return;
+    if (wid.current) { window.turnstile?.reset(wid.current); return; }
     let tries = 0;
     const id = setInterval(() => {
-      if (window.turnstile && box.current && !wid.current) { wid.current = window.turnstile.render(box.current, { sitekey: key, theme: 'light', ...(action ? { action } : {}) }); clearInterval(id); }
-      else if (++tries > 75) { clearInterval(id); setBlocked(true); }
+      if (window.turnstile && box.current && !wid.current) {
+        const narrow = box.current.clientWidth > 0 && box.current.clientWidth < 300; // widget normal selebar 300px
+        wid.current = window.turnstile.render(box.current, { sitekey: key, theme: 'light', ...(narrow ? { size: 'compact' } : {}), ...(action ? { action } : {}) });
+        clearInterval(id);
+      } else if (++tries > 75) { clearInterval(id); setBlocked(true); }
     }, 200);
-    return () => { clearInterval(id); wid.current = undefined; };
-  }, [key, state, action]);
+    return () => clearInterval(id);
+  }, [key, state, action, active]);
   return { box, missing: state === 'missing', blocked, token: () => window.turnstile?.getResponse(wid.current) || '', reset: () => window.turnstile?.reset(wid.current) };
 }
 const capNote = (c: { missing: boolean; blocked: boolean }) => c.missing ? 'Verifikasi keamanan belum aktif di situs ini. Silakan hubungi kami lewat email.'
@@ -28,9 +35,29 @@ const Card = ({ title, sub, children }: { title: string; sub?: string; children:
 type Nav = { go: (p: string) => void };
 const A = ({ to, go, children }: { to: string; go: (p: string) => void; children: ReactNode }) => <a href={to} onClick={e => { e.preventDefault(); go(to); }}>{children}</a>;
 
-export function Login({ go, onAuthed }: Nav & { onAuthed: () => void }) {
+const Eye = ({ off }: { off: boolean }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {off ? <><path d="M3 3l18 18" /><path d="M10.6 5.1A9.8 9.8 0 0112 5c5 0 8.5 4 9.5 7a11.7 11.7 0 01-2.6 3.9M6.7 6.7A11.8 11.8 0 002.5 12c1 3 4.5 7 9.5 7 1.6 0 3-.4 4.2-1" /><path d="M9.9 9.9a3 3 0 004.2 4.2" /></>
+      : <><path d="M2.5 12C3.5 9 7 5 12 5s8.5 4 9.5 7c-1 3-4.5 7-9.5 7s-8.5-4-9.5-7z" /><circle cx="12" cy="12" r="3" /></>}
+  </svg>
+);
+// Isian kata sandi dengan tombol tampil/sembunyikan.
+function PasswordInput({ value, onChange, autoComplete, max, label }: { value: string; onChange: (v: string) => void; autoComplete: string; max?: number; label: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="pa-inp">
+      <input type={show ? 'text' : 'password'} value={value} maxLength={max} onChange={e => onChange(e.target.value)} autoComplete={autoComplete} aria-label={label} required />
+      <button type="button" className="pa-eye" onClick={() => setShow(v => !v)} aria-label={show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={show}><Eye off={show} /></button>
+    </span>
+  );
+}
+const Head = ({ title, sub }: { title: string; sub: string }) => (
+  <div className="pa-head"><img src="/logo-mark.svg" alt="" width="52" height="36" /><h3 className="pa-title">{title}</h3><p className="pa-sub">{sub}</p></div>
+);
+
+function LoginPane({ go, onAuthed, active }: Nav & { onAuthed: () => void; active: boolean }) {
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false);
-  const cap = useCaptcha();
+  const cap = useCaptcha(undefined, active);
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr(''); setCode('');
     const captcha = cap.token();
@@ -41,24 +68,25 @@ export function Login({ go, onAuthed }: Nav & { onAuthed: () => void }) {
     finally { setBusy(false); }
   }
   return (
-    <Card title="Masuk ke Portal" sub="Kelola paket, pesanan, tagihan, dan pemakaian layanan Anda.">
-      <form onSubmit={submit} noValidate>
-        <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></label>
-        <label>Kata sandi<input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="current-password" required /></label>
-        <div ref={cap.box} />
-        <button className="btn btn-blue" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
-        {(err || capNote(cap)) && <p className="pt-err" role="alert">{err || capNote(cap)}</p>}
-        {code === 'not_verified' && <p className="pt-sm"><A to="/portal/kirim-ulang" go={go}>Kirim ulang email verifikasi</A></p>}
+    <div className="pa-wrap">
+      <Head title="Masuk ke portal" sub="Kelola paket, pesanan, tagihan, dan pemakaian layanan Anda." />
+      <form className="pa-form" onSubmit={submit} noValidate>
+        <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" placeholder="nama@perusahaan.com" required /></label>
+        <label>Kata sandi<PasswordInput value={pw} onChange={setPw} autoComplete="current-password" label="Kata sandi" /></label>
+        <div className="pa-cap" ref={cap.box} />
+        {(err || capNote(cap)) && <p className="pa-err" role="alert">{err || capNote(cap)}</p>}
+        <button className="pa-submit" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
+        {code === 'not_verified' && <p className="pa-links"><A to="/portal/kirim-ulang" go={go}>Kirim ulang email verifikasi</A></p>}
       </form>
-      <p className="pt-sm"><A to="/portal/lupa" go={go}>Lupa kata sandi?</A> · Belum punya akun? <A to="/portal/register" go={go}>Daftar</A></p>
-    </Card>
+      <p className="pa-links"><A to="/portal/lupa" go={go}>Lupa kata sandi?</A></p>
+    </div>
   );
 }
 
-export function Register({ go }: Nav) {
+function RegisterPane({ go, active }: Nav & { active: boolean }) {
   const [f, setF] = useState({ name: '', email: '', whatsapp: '', pw: '', pw2: '', terms: false, website: '' });
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
-  const cap = useCaptcha('register');
+  const cap = useCaptcha('register', active);
   const set = (k: string, v: unknown) => setF(p => ({ ...p, [k]: v }));
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
@@ -72,23 +100,44 @@ export function Register({ go }: Nav) {
     catch (e2) { setErr(errText(e2)); cap.reset(); }
     finally { setBusy(false); }
   }
-  if (done) return <Card title="Cek email Anda" sub={`Jika pendaftaran dapat diproses, kami mengirim tautan verifikasi ke ${f.email}. Buka tautan itu untuk mengaktifkan akun, lalu masuk.`}><p className="pt-sm"><A to="/portal/login" go={go}>Ke halaman masuk</A> · <A to="/portal/kirim-ulang" go={go}>Belum menerima email?</A></p></Card>;
+  if (done) return (
+    <div className="pa-wrap pa-done">
+      <Head title="Cek email Anda" sub={`Jika pendaftaran dapat diproses, kami mengirim tautan verifikasi ke ${f.email}. Buka tautan itu untuk mengaktifkan akun, lalu masuk.`} />
+      <p className="pa-links"><A to="/portal/login" go={go}>Ke halaman masuk</A> · <A to="/portal/kirim-ulang" go={go}>Belum menerima email?</A></p>
+    </div>
+  );
   return (
-    <Card title="Daftar Akun Pelanggan" sub="Akun ini khusus portal pelanggan, terpisah dari panel administrator.">
-      <form onSubmit={submit} noValidate>
-        <label>Nama<input value={f.name} maxLength={120} onChange={e => set('name', e.target.value)} autoComplete="name" required /></label>
-        <label>Email<input type="email" value={f.email} maxLength={150} onChange={e => set('email', e.target.value)} autoComplete="email" required /></label>
+    <div className="pa-wrap pa-wrap--wide">
+      <Head title="Daftar akun pelanggan" sub="Akun ini khusus portal pelanggan, terpisah dari panel administrator." />
+      <form className="pa-form" onSubmit={submit} noValidate>
+        <div className="pa-two">
+          <label>Nama<input value={f.name} maxLength={120} onChange={e => set('name', e.target.value)} autoComplete="name" required /></label>
+          <label>Email<input type="email" value={f.email} maxLength={150} onChange={e => set('email', e.target.value)} autoComplete="email" required /></label>
+        </div>
         <label>WhatsApp (opsional)<input value={f.whatsapp} maxLength={20} inputMode="tel" onChange={e => set('whatsapp', e.target.value)} autoComplete="tel" /></label>
-        <label>Kata sandi<input type="password" value={f.pw} maxLength={PASSWORD_MAX} onChange={e => set('pw', e.target.value)} autoComplete="new-password" required /><small>Minimal {PASSWORD_MIN} karakter.</small></label>
-        <label>Ulangi kata sandi<input type="password" value={f.pw2} maxLength={PASSWORD_MAX} onChange={e => set('pw2', e.target.value)} autoComplete="new-password" required /></label>
+        <div className="pa-two">
+          <label>Kata sandi<PasswordInput value={f.pw} onChange={v => set('pw', v)} autoComplete="new-password" max={PASSWORD_MAX} label="Kata sandi" /><small>Minimal {PASSWORD_MIN} karakter.</small></label>
+          <label>Ulangi kata sandi<PasswordInput value={f.pw2} onChange={v => set('pw2', v)} autoComplete="new-password" max={PASSWORD_MAX} label="Ulangi kata sandi" /></label>
+        </div>
         <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={e => set('website', e.target.value)} />
-        <label className="pt-chk"><input type="checkbox" checked={f.terms} onChange={e => set('terms', e.target.checked)} /><span>Saya menyetujui <a href="/layanan/ketentuan" target="_blank" rel="noopener">ketentuan kerja sama</a>.</span></label>
-        <div ref={cap.box} />
-        <button className="btn btn-blue" disabled={busy || cap.missing}>{busy ? 'Memproses…' : 'Daftar'}</button>
-        {(err || capNote(cap)) && <p className="pt-err" role="alert">{err || capNote(cap)}</p>}
+        <label className="pa-chk"><input type="checkbox" checked={f.terms} onChange={e => set('terms', e.target.checked)} /><span>Saya menyetujui <a href="/layanan/ketentuan" target="_blank" rel="noopener">ketentuan kerja sama</a>.</span></label>
+        <div className="pa-cap" ref={cap.box} />
+        {(err || capNote(cap)) && <p className="pa-err" role="alert">{err || capNote(cap)}</p>}
+        <button className="pa-submit" disabled={busy || cap.missing}>{busy ? 'Memproses…' : 'Daftar'}</button>
       </form>
-      <p className="pt-sm">Sudah punya akun? <A to="/portal/login" go={go}>Masuk</A></p>
-    </Card>
+    </div>
+  );
+}
+
+// Halaman /portal/login dan /portal/register: satu kartu, mode mengikuti alamat (tombol di panel mengganti alamat + animasi geser).
+export function AuthScreen({ mode, go, onAuthed }: Nav & { mode: AuthMode; onAuthed: () => void }) {
+  return (
+    <>
+      <AuthCard mode={mode} onModeChange={m => go(m === 'login' ? '/portal/login' : '/portal/register')}
+        loginPane={<LoginPane go={go} onAuthed={onAuthed} active={mode === 'login'} />}
+        registerPane={<RegisterPane go={go} active={mode === 'register'} />} />
+      <a className="pa-back" href="/">← Kembali ke situs</a>
+    </>
   );
 }
 

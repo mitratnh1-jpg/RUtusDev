@@ -26,7 +26,7 @@ Simpan juga folder `supabase/` (SQL skema) di repository privat.
 
 ## Notifikasi lead baru
 Setiap lead yang masuk memicu notifikasi (tidak menunda respons form; kegagalan hanya muncul di `wrangler tail`):
-- **Email (Resend)**: verifikasi domain di resend.com, lalu `npx wrangler secret put RESEND_API_KEY`, isi `NOTIFY_TO` (boleh beberapa alamat, pisah koma) dan `NOTIFY_FROM` di `wrangler.jsonc`.
+- **Email (Brevo)**: di app.brevo.com buat API key (SMTP & API → API Keys) dan daftarkan/verifikasi pengirim atau domain `NOTIFY_FROM` (Senders, domains & dedicated IPs). Lalu `npx wrangler secret put BREVO_API_KEY` (atau tambah Secret `BREVO_API_KEY` di dashboard Worker), isi `NOTIFY_TO` (boleh beberapa alamat, pisah koma) dan `NOTIFY_FROM` di `wrangler.jsonc`.
 - **Webhook** (untuk WhatsApp/Telegram/Slack lewat n8n, Make, Zapier, atau bot sendiri): `npx wrangler secret put NOTIFY_WEBHOOK_URL` (wajib https). Worker mengirim JSON `{ text, event: "lead.created", lead }`.
 Keduanya boleh aktif bersamaan. Uji: kirim form di situs, cek inbox dan tab Prospek.
 
@@ -57,9 +57,9 @@ Proyek punya `status` (draft/published/archived) dan `published_at` (terbit pert
 - [ ] `npm run check:release` lolos (tidak ada placeholder `GANTI…`; dijalankan otomatis oleh `npm run deploy`)
 - [ ] Domain final di `ALLOWED_ORIGIN`; WhatsApp/email/statistik di Settings admin (kosong = disembunyikan)
 - [ ] Testimoni asli ditambahkan di admin (hanya dengan izin klien) atau dibiarkan kosong
-- [ ] Secret: `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET`, `RESEND_API_KEY`/`NOTIFY_WEBHOOK_URL`
+- [ ] Secret: `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET`, `BREVO_API_KEY`/`NOTIFY_WEBHOOK_URL`
 - [ ] Supabase Attack Protection (CAPTCHA) aktif, sign-up publik mati (portal pelanggan tetap berfungsi: akun dibuat Worker, lihat docs/PORTAL.md)
-- [ ] Migration `supabase/migrations/20261128_001_customer_portal_billing.sql` dijalankan; `RESEND_API_KEY` terpasang (wajib untuk pendaftaran pelanggan)
+- [ ] Migration `supabase/migrations/20261128_001_customer_portal_billing.sql` dijalankan; `BREVO_API_KEY` terpasang (wajib untuk pendaftaran pelanggan)
 - [ ] Lead tes → notifikasi masuk; workflow backup dijalankan manual sekali dan hasilnya terverifikasi
 - [ ] Turnstile site key & secret terpasang; kirim form tes → lead muncul di admin
 - [ ] MFA aktif di akun admin (admin → Keamanan & Log), lalu `REQUIRE_MFA` = `"1"` di `wrangler.jsonc`; simpan kode cadangan/kunci autentikator di password manager; hanya satu admin di `admin_profiles`

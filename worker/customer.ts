@@ -1,11 +1,12 @@
 // Portal pelanggan & penagihan: /api/customer/* (pelanggan) dan aksi admin untuk paket, pesanan, langganan, tagihan, pemakaian.
 // Prinsip (docs/PORTAL.md):
 //  - Identitas pelanggan = Supabase Auth, TETAPI sign-up publik Supabase tetap MATI (docs/OPERASIONAL.md). Akun dibuat Worker lewat Auth Admin API
-//    setelah Turnstile diverifikasi, dan email verifikasi dikirim Worker (Resend) dengan tautan ke /portal/verify (tanpa Redirect URL Supabase).
+//    setelah Turnstile diverifikasi, dan email verifikasi dikirim Worker (Brevo) dengan tautan ke /portal/verify (tanpa Redirect URL Supabase).
 //  - Login memakai pola yang sama dengan login admin: token Turnstile diteruskan ke Supabase (CAPTCHA Auth aktif di sana).
 //  - Worker memakai service-role (melewati RLS): SETIAP query pelanggan difilter customer.id dari JWT yang sudah diverifikasi,
 //    tidak pernah dari body/query. Harga, status, dan pembayaran tidak pernah dipercaya dari browser.
 import type { Env } from './index';
+import { sendMail as brevoMail } from './mail';
 import { METRICS, METRIC_KEYS, LIMIT_FLAGS, PASSWORD_MIN, PASSWORD_MAX } from '../shared/billing';
 
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> } | undefined;
@@ -60,16 +61,13 @@ const authAdmin = (env: Env, path: string, init: RequestInit = {}) =>
 const authPublic = (env: Env, path: string, init: RequestInit = {}, token = '') =>
   fetch(`${env.SUPABASE_URL}/auth/v1/${path}`, { ...init, headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 
-// ---------- email akun (Resend, sama dengan notifikasi lead) ----------
+// ---------- email akun (Brevo, sama dengan notifikasi lead; lihat worker/mail.ts) ----------
 async function sendMail(env: Env, to: string, subject: string, heading: string, text: string, label: string, link: string): Promise<boolean> {
-  if (!env.RESEND_API_KEY) return false;
+  if (!env.BREVO_API_KEY) return false;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(heading)}</h2><p>${esc(text)}</p>` +
     `<p><a href="${esc(link)}" style="display:inline-block;background:#0369A1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(label)}</a></p>` +
     `<p style="color:#666;font-size:13px">Jika tombol tidak berfungsi, salin tautan ini ke browser:<br>${esc(link)}<br>Abaikan email ini bila Anda tidak memintanya.</p></div>`;
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.NOTIFY_FROM || 'RUtusdev <halo@rutusdev.com>', to: [to], subject, html }) }).catch(() => null);
-  if (!r || !r.ok) console.error('account mail', r?.status);
-  return !!r && r.ok;
+  return brevoMail(env, { to: [to], subject, html });
 }
 async function genLink(env: Env, body: Record<string, unknown>): Promise<{ status: number; id?: string; hash?: string; code?: string }> {
   const r = await authAdmin(env, 'generate_link', { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
@@ -111,7 +109,7 @@ async function register(req: Request, env: Env, d: Deps): Promise<Response> {
   const cap = await d.verifyTurnstile(env, token, ip(req), new URL(originOf(req, env)).hostname.toLowerCase(), 'register');
   if (cap === 'unavailable') return d.json({ error: 'captcha_unavailable' }, 503);
   if (cap !== 'ok') return d.json({ error: 'captcha' }, 400);
-  if (!env.RESEND_API_KEY) return d.json({ error: 'email_unavailable' }, 503); // tanpa email verifikasi, pendaftaran tidak dibuka
+  if (!env.BREVO_API_KEY) return d.json({ error: 'email_unavailable' }, 503); // tanpa email verifikasi, pendaftaran tidak dibuka
   const g = await genLink(env, { type: 'signup', email, password, data: { name } });
   // Email sudah terdaftar: jawaban sama seperti sukses agar akun tidak bisa ditebak.
   if (g.status === 422 && (g.code === 'email_exists' || g.code === 'user_already_exists')) return d.json({ ok: true }, 201);

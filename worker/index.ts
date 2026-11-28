@@ -4,6 +4,7 @@ import { buildPdf } from './pdf';
 import { handleChat, type AiBinding } from './chat';
 import { secure } from './security';
 import { PROJECT_EMBED, PROJECT_LIST_COLS, shapeProject } from './projects';
+import { sendMail } from './mail';
 import { customerApi, billingAdmin, BILLING_TABLES, type Deps as BillingDeps } from './customer';
 
 export interface Env {
@@ -11,7 +12,7 @@ export interface Env {
   SUPABASE_URL: string; SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY: string; TURNSTILE_SECRET: string; // secrets
   ALLOWED_ORIGIN?: string; TURNSTILE_SITE_KEY?: string; CF_BEACON_TOKEN?: string;
-  NOTIFY_TO?: string; NOTIFY_FROM?: string; RESEND_API_KEY?: string; NOTIFY_WEBHOOK_URL?: string; // notifikasi lead (secret: RESEND_API_KEY, NOTIFY_WEBHOOK_URL)
+  NOTIFY_TO?: string; NOTIFY_FROM?: string; BREVO_API_KEY?: string; NOTIFY_WEBHOOK_URL?: string; // email: verifikasi pelanggan & notifikasi lead (secret: BREVO_API_KEY, NOTIFY_WEBHOOK_URL)
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_ADMIN?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_CHAT?: { limit(o: { key: string }): Promise<{ success: boolean }> }; // chatbot publik (/api/chat)
@@ -74,18 +75,16 @@ async function overLimit(rl: RL, ip: string, bucket: string, max: number): Promi
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
 const SERVICE_LABEL = SERVICE_LABELS;
-// Notifikasi lead baru: email lewat Resend dan/atau webhook (mis. n8n/Make/Zapier untuk WhatsApp, Telegram, Slack).
+// Notifikasi lead baru: email lewat Brevo dan/atau webhook (mis. n8n/Make/Zapier untuk WhatsApp, Telegram, Slack).
 // Dijalankan lewat ctx.waitUntil: kegagalan hanya dicatat di log dan tidak menggagalkan pengiriman form.
 async function notifyLead(env: Env, l: { name: string; email: string; whatsapp: string | null; service: string; brief: string | null }) {
   const svc = SERVICE_LABEL[l.service] || l.service;
   const jobs: Promise<unknown>[] = [];
   const to = (env.NOTIFY_TO || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
-  if (env.RESEND_API_KEY && to.length) {
+  if (env.BREVO_API_KEY && to.length) {
     const html = `<h2>Prospek baru dari website</h2><p><b>Nama:</b> ${esc(l.name)}<br><b>Email:</b> ${esc(l.email)}<br><b>WhatsApp:</b> ${esc(l.whatsapp || '-')}<br><b>Layanan:</b> ${esc(svc)}</p><p><b>Kebutuhan:</b><br>${esc(l.brief || '-').replace(/\n/g, '<br>')}</p>`;
-    jobs.push(fetch('https://api.resend.com/emails', { method: 'POST',
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.NOTIFY_FROM || 'RUtusdev <halo@rutusdev.com>', to, reply_to: l.email, subject: `Prospek baru: ${l.name.slice(0, 60)} (${svc})`, html }) })
-      .then(r => { if (!r.ok) console.error('notify email', r.status); }));
+    jobs.push(sendMail(env, { to, replyTo: l.email, subject: `Prospek baru: ${l.name.slice(0, 60)} (${svc})`, html })
+      .then(ok => { if (!ok) console.error('notify email gagal'); }));
   }
   if (env.NOTIFY_WEBHOOK_URL && /^https:\/\//.test(env.NOTIFY_WEBHOOK_URL)) {
     const text = `Prospek baru: ${l.name} · ${l.email}${l.whatsapp ? ' · WA ' + l.whatsapp : ''} · ${svc}${l.brief ? '\n' + l.brief.slice(0, 500) : ''}`;
