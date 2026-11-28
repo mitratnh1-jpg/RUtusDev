@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { telegramNumberUrl } from '../../shared/siteFacts';
 import { useTurnstileKey } from './turnstile';
 import { usePicked } from './formPick';
 import { KONSULTASI, PAKET_OPTS, LAYANAN_OPTS, findOpt } from '../../shared/formOptions';
@@ -63,6 +64,7 @@ export default function Contact({ wa, email }: { wa?: string; email: string }) {
           <p className="lead">Kami balas dalam 1×24 jam kerja.</p>
           <p className="links">
             {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent('Halo RUtusdev, saya ingin konsultasi proyek.')}`}>WhatsApp <i>→</i></a>}
+            {wa && <a href={telegramNumberUrl(wa)} target="_blank" rel="noopener noreferrer">Telegram <i>→</i></a>}
             <a href={`mailto:${email}`}>{email} <i>→</i></a>
           </p>
         </div>

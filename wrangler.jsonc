@@ -3,7 +3,7 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
-  "assets": { "directory": "./web/dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/media/*", "/articles", "/articles/*", "/work/*", "/services/*", "/jasa", "/jasa/*", "/sitemap.xml", "/robots.txt", "/admin/config.js"] },
+  "assets": { "directory": "./web/dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/media/*", "/articles", "/articles/*", "/work/*", "/services/*", "/jasa", "/jasa/*", "/booking", "/portal", "/portal/*", "/sitemap.xml", "/robots.txt", "/admin/config.js"] },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rutusdev-media" }],
   // Cloudflare Images (binding): gambar disajikan dalam AVIF/WebP dengan ukuran responsif (?w=…). Tanpa binding = berkas asli.
   // Perlu mengaktifkan Images di dashboard Cloudflare (kuota gratis: 5.000 transformasi unik/bulan; hasilnya di-cache).
@@ -13,7 +13,11 @@
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "RATE_LIMITER_ADMIN", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
     // Chatbot publik (/api/chat): 10 pesan/menit/IP.
-    { "name": "RATE_LIMITER_CHAT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
+    { "name": "RATE_LIMITER_CHAT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+    // Portal pelanggan: pendaftaran/verifikasi ulang/lupa sandi 5/menit/IP, login/verify/reset 8/menit/IP, API pelanggan 120/menit/IP.
+    { "name": "RATE_LIMITER_REG", "namespace_id": "1004", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RATE_LIMITER_CLOGIN", "namespace_id": "1005", "simple": { "limit": 8, "period": 60 } },
+    { "name": "RATE_LIMITER_CUSTOMER", "namespace_id": "1006", "simple": { "limit": 120, "period": 60 } }
   ],
   // Chatbot "Asisten RUtusdev" memakai Cloudflare Workers AI (tanpa API key). Kuota gratis dihitung harian; bila habis/mati,
   // chatbot otomatis memakai FAQ bawaan (shared/chatFaq.ts). Opsional (variabel biasa): CHAT_MODEL, CHAT_ENABLED="false".

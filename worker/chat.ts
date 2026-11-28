@@ -6,6 +6,7 @@
 //     relevan dengan pertanyaan (BM25 di memori atas layanan, karya, artikel, paket, proses, kontak).
 //  3. Workers AI mati / kuota habis / error: balasan mode "faq" (FAQ bawaan, atau potongan informasi yang paling cocok).
 // Tidak ada IP maupun isi pesan yang disimpan atau ditulis ke log; yang tercatat hanya nama model dan pesan galat Cloudflare.
+import { CONTACT } from '../shared/siteFacts';
 import { buildChatFaqs, matchFaq, type ChatContext, type ChatFaq } from '../shared/chatFaq';
 import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS } from '../shared/siteFacts';
 import { KATALOG, KATALOG_NOTE, GARANSI, PEMBAYARAN, price } from '../shared/katalog';
@@ -46,8 +47,8 @@ const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && 
 
 function buildBundle(content: unknown): Bundle {
   const c = obj(content), settings = obj(c.settings), contact = obj(settings.contact), hero = obj(settings.hero), stats = obj(settings.stats);
-  const wa = /^\d{6,16}$/.test(String(contact.whatsapp || '')) ? String(contact.whatsapp) : '';
-  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || '')) ? String(contact.email) : 'hello@rutusdev.com';
+  const wa = /^\d{6,16}$/.test(String(contact.whatsapp || '')) ? String(contact.whatsapp) : CONTACT.whatsapp;
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || '')) ? String(contact.email) : CONTACT.email;
   const services = arr(c.services).map(s => str(obj(s).title, 80)).filter(Boolean);
   const ctx: ChatContext = { wa, email, services };
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CONTACT, contactLinks, CONTACT_ICON } from '../../shared/siteFacts';
 import Dots from './Dots';
 import Defer from './Defer';
 import Deck from './Deck';
@@ -484,8 +485,8 @@ function ChatLoader({ wa, email, services }: { wa: string; email: string; servic
 export default function App() {
   const { c, loading } = useContentState(), s = c?.settings, h = s?.hero ?? {}, ct = s?.contact ?? {};
   useReveal(loading ? 'loading' : c);  // jalan lagi saat skeleton diganti konten asli
-  const wa = /^\d{6,16}$/.test(ct.whatsapp || '') ? ct.whatsapp! : '';  // kosong = tombol WhatsApp disembunyikan (tidak ada nomor palsu)
-  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email || '') ? ct.email! : 'hello@rutusdev.com';
+  const wa = /^\d{6,16}$/.test(ct.whatsapp || '') ? ct.whatsapp! : CONTACT.whatsapp;  // pengaturan situs menimpa; bila kosong memakai nomor resmi
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email || '') ? ct.email! : CONTACT.email;
   const testi = (c?.testimonials ?? []).slice(0, 2);
   const svcKey = (c?.services ?? []).map(x => x.title).join('|'), svc = useMemo(() => (svcKey ? svcKey.split('|') : []), [svcKey]);
   return (
@@ -509,6 +510,8 @@ export default function App() {
         <div className="wrap">
           <a className="logo" href="#top"><Mark />RUtusdev</a>
           <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
+          <ul className="foot-contact" aria-label="Kontak">{contactLinks(wa, email).map(c => (
+            <li key={c.key}><a href={c.href} {...(c.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CONTACT_ICON[c.key] }} /><span><small>{c.label}</small>{c.text}</span></a></li>))}</ul>
           {/* Satu tautan ke hub /jasa: halaman itu menautkan semua wilayah & layanan (SEO), landing tetap bersih */}
           <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/jasa">Semua layanan &amp; wilayah</a></nav>
           <div className="credit" aria-label="Developed by @hndx07">

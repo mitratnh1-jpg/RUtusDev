@@ -1,0 +1,125 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { get, post, errText, rp, tgl, fmtQty } from './api';
+import { METRICS, ORDER_STATUS, SUB_STATUS, INV_STATUS, USAGE_THRESHOLDS } from '../../../shared/billing';
+
+type Row = Record<string, any>;
+// Memuat data sekali; menampilkan pesan galat yang jelas bila migration belum dijalankan / server bermasalah.
+function useData<T>(path: string, deps: unknown[] = []): { d: T | null; err: string; reload: () => void } {
+  const [d, setD] = useState<T | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
+  useEffect(() => { let off = false; setErr(''); get<T>(path).then(x => { if (!off) setD(x); }).catch(e => { if (!off) setErr(errText(e)); }); return () => { off = true; }; /* eslint-disable-next-line */ }, [path, n, ...deps]);
+  return { d, err, reload: () => setN(x => x + 1) };
+}
+const Chip = ({ tone, children }: { tone: string; children: string }) => <span className={'pt-chip ' + tone}>{children}</span>;
+const tone = (s: string) => (['active', 'paid', 'approved'].includes(s) ? 'ok' : ['rejected', 'cancelled', 'void', 'overdue', 'suspended', 'past_due', 'expired'].includes(s) ? 'bad' : 'warn');
+const priceText = (p: Row) => (p.limits?.quote_only && !Number(p.price_monthly) ? 'Penawaran khusus' : Number(p.price_monthly) === 0 ? 'Rp0' : (p.limits?.from ? 'Mulai ' : '') + rp(p.price_monthly) + '/bulan');
+const Load = ({ err, ok, children }: { err: string; ok: boolean; children: ReactNode }) => err ? <p className="pt-err">{err}</p> : ok ? <>{children}</> : <p className="pt-sub">Memuat…</p>;
+
+function Meter({ k, qty, unit, limit, source, at }: { k: string; qty: number; unit: string; limit?: number; source?: string; at?: string }) {
+  const pct = limit ? Math.min(100, (100 * qty) / limit) : null, lvl = pct === null ? '' : pct >= USAGE_THRESHOLDS[2] ? 'bad' : pct >= USAGE_THRESHOLDS[1] ? 'warn' : pct >= USAGE_THRESHOLDS[0] ? 'info' : '';
+  return (
+    <div className="pt-meter">
+      <div><b>{METRICS[k]?.label || k}</b><span>{fmtQty(qty, unit)}{limit ? ` dari ${fmtQty(limit, unit)}` : ''}</span></div>
+      {pct !== null && <i className={lvl}><u style={{ width: pct + '%' }} /></i>}
+      <small>{pct !== null ? `${pct.toFixed(0)}% terpakai · ` : ''}sumber: {source || '–'}{at ? ` · diperbarui ${tgl(at)}` : ''}</small>
+    </div>
+  );
+}
+
+export function Dashboard({ name, go }: { name: string; go: (p: string) => void }) {
+  const subs = useData<Row[]>('subscription'), inv = useData<Row[]>('invoices');
+  const [month, setMonth] = useState('');
+  const use = useData<Row>('usage' + (month ? `?month=${month}` : ''), [month]);
+  const due = (inv.d || []).filter(i => ['issued', 'partially_paid', 'overdue'].includes(i.status));
+  const months = use.d ? [...new Set<string>((use.d.rows as Row[]).map(r => String(r.period_month).slice(0, 7)).concat(use.d.month))].sort().reverse() : [];
+  const cur = use.d ? (use.d.rows as Row[]).filter(r => String(r.period_month).slice(0, 7) === use.d!.month) : [];
+  return (
+    <>
+      <h1>Halo, {name}</h1>
+      {due.length > 0 && <p className="pt-note warn">Ada {due.length} tagihan belum lunas (total {rp(due.reduce((a, i) => a + Number(i.amount) - Number(i.paid_amount), 0))}). <a href="/portal/tagihan" onClick={e => { e.preventDefault(); go('/portal/tagihan'); }}>Lihat tagihan</a></p>}
+      <h2>Langganan</h2>
+      <Load err={subs.err} ok={!!subs.d}>
+        {subs.d && subs.d.length ? <div className="pt-grid">{subs.d.map(s => (
+          <div className="pt-card" key={s.id}>
+            <div className="pt-row"><b>{s.plan?.name}</b><Chip tone={tone(s.status)}>{SUB_STATUS[s.status] || s.status}</Chip></div>
+            <p className="pt-sub">{rp(s.amount_monthly)}/bulan</p>
+            <dl><dt>Periode</dt><dd>{tgl(s.period_start)} – {tgl(s.period_end)}</dd><dt>Tagihan berikutnya</dt><dd>{tgl(s.next_billing_at)}</dd></dl>
+            {s.cancel_at_period_end && <p className="pt-sm">Berhenti di akhir periode.</p>}
+            {s.suspended_reason && <p className="pt-sm">Catatan: {s.suspended_reason}</p>}
+          </div>))}</div>
+          : <p className="pt-sub">Belum ada langganan. <a href="/portal/paket" onClick={e => { e.preventDefault(); go('/portal/paket'); }}>Lihat paket</a></p>}
+      </Load>
+      <h2>Pemakaian</h2>
+      <Load err={use.err} ok={!!use.d}>
+        {use.d && <>
+          <label className="pt-inl">Bulan <select value={month || use.d.month} onChange={e => setMonth(e.target.value)}>{months.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+          {cur.length ? cur.map(r => <Meter key={r.metric_key} k={r.metric_key} qty={Number(r.quantity)} unit={r.unit} limit={Number(use.d!.limits?.[r.metric_key]) || undefined} source={r.source} at={r.updated_at} />)
+            : <p className="pt-sub">Belum ada data pemakaian untuk bulan ini.</p>}
+          <p className="pt-sm">Kuota adalah batas paket/target penggunaan wajar, bukan janji kapasitas mutlak. Hanya metrik yang dapat diukur untuk akun Anda yang ditampilkan.</p>
+        </>}
+      </Load>
+    </>
+  );
+}
+
+export function Plans() {
+  const plans = useData<Row[]>('plans'), [sel, setSel] = useState<string | null>(null), [note, setNote] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  async function order(id: string) {
+    setBusy(true); setErr(''); setMsg('');
+    try { await post('orders', { plan_id: id, notes: note }); setMsg('Pesanan terkirim. Kami akan meninjau dan menghubungi Anda; status bisa dilihat di menu Pesanan.'); setSel(null); setNote(''); }
+    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <>
+      <h1>Paket layanan</h1>
+      {msg && <p className="pt-note">{msg}</p>}{err && <p className="pt-err">{err}</p>}
+      <Load err={plans.err} ok={!!plans.d}>
+        <div className="pt-grid">{(plans.d || []).map(p => (
+          <div className="pt-card" key={p.id}>
+            <b>{p.name}</b><p className="pt-price">{priceText(p)}</p><p className="pt-sub">{p.description}</p>
+            {Object.keys(p.limits || {}).filter(k => METRICS[k]).length > 0 && <ul>{Object.keys(p.limits).filter(k => METRICS[k]).map(k => <li key={k}>Target {METRICS[k].label.toLowerCase()}: {fmtQty(p.limits[k], METRICS[k].unit)}/bulan</li>)}</ul>}
+            {sel === p.id ? <>
+              <label>Catatan (opsional)<textarea rows={3} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
+              <button className="btn btn-blue" disabled={busy} onClick={() => order(p.id)}>{busy ? 'Mengirim…' : 'Kirim pesanan'}</button>{' '}
+              <button className="btn" onClick={() => setSel(null)}>Batal</button>
+            </> : <button className="btn btn-blue" onClick={() => { setSel(p.id); setMsg(''); setErr(''); }}>Pesan paket</button>}
+          </div>))}</div>
+        <p className="pt-sm">Harga final dikonfirmasi saat pesanan disetujui. Aktivasi dilakukan setelah pembayaran diverifikasi. Pembayaran tidak otomatis ditagih.</p>
+      </Load>
+    </>
+  );
+}
+
+export function Orders() {
+  const o = useData<Row[]>('orders');
+  return (
+    <>
+      <h1>Pesanan</h1>
+      <Load err={o.err} ok={!!o.d}>
+        {o.d && o.d.length ? o.d.map(x => (
+          <div className="pt-card" key={x.id}>
+            <div className="pt-row"><b>{x.plan?.name}</b><Chip tone={tone(x.status)}>{ORDER_STATUS[x.status] || x.status}</Chip></div>
+            <p className="pt-sub">{rp(x.amount)} · diajukan {tgl(x.requested_at)}</p>
+            {x.admin_notes && <p className="pt-sm">Catatan kami: {x.admin_notes}</p>}
+          </div>)) : <p className="pt-sub">Belum ada pesanan.</p>}
+      </Load>
+    </>
+  );
+}
+
+export function Invoices() {
+  const i = useData<Row[]>('invoices');
+  return (
+    <>
+      <h1>Tagihan</h1>
+      <p className="pt-sm">Pembayaran dilakukan manual (transfer) sesuai instruksi dari tim kami, lalu diverifikasi admin. <a href="/#contact">Hubungi kami</a> bila perlu instruksi pembayaran.</p>
+      <Load err={i.err} ok={!!i.d}>
+        {i.d && i.d.length ? i.d.map(x => (
+          <div className="pt-card" key={x.id}>
+            <div className="pt-row"><b>{x.invoice_no}</b><Chip tone={tone(x.status)}>{INV_STATUS[x.status] || x.status}</Chip></div>
+            <p className="pt-sub">{rp(x.amount)}{Number(x.paid_amount) ? ` · dibayar ${rp(x.paid_amount)}` : ''}</p>
+            <p className="pt-sm">Jatuh tempo {tgl(x.due_at)}{x.period_start ? ` · periode ${tgl(x.period_start)} – ${tgl(x.period_end)}` : ''}{x.paid_at ? ` · lunas ${tgl(x.paid_at)}` : ''}</p>
+          </div>)) : <p className="pt-sub">Belum ada tagihan.</p>}
+      </Load>
+    </>
+  );
+}

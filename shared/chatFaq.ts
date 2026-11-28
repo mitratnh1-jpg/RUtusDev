@@ -3,7 +3,7 @@
 //    dan jadi cadangan bila server/AI tidak bisa dihubungi;
 //  - Worker (worker/chat.ts): jawaban cadangan bila Workers AI mati, kuota habis, atau error.
 // Jawaban hanya memuat angka harga dari katalog resmi (shared/katalog.ts, estimasi awal) dan tidak menjanjikan durasi atau hal lain yang tidak tertulis di situs.
-import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS } from './siteFacts';
+import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS, CONTACT } from './siteFacts';
 import { KATALOG, KATALOG_NOTE } from './katalog';
 
 export interface ChatContext { wa: string; email: string; services: string[] }
@@ -15,7 +15,7 @@ export const CHAT_QUICK_IDS = ['layanan', 'paket', 'harga', 'proses', 'mulai', '
 const list = (a: string[]) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')}, dan ${a[a.length - 1]}`);
 
 export function buildChatFaqs(ctx: ChatContext): ChatFaq[] {
-  const contact = [ctx.wa ? `WhatsApp +${ctx.wa}` : '', ctx.email ? `email ${ctx.email}` : ''].filter(Boolean).join(' atau ');
+  const contact = [ctx.wa ? `WhatsApp +${ctx.wa} (nomor yang sama juga di Telegram)` : '', `Telegram @${CONTACT.telegramUser}`, `Instagram @${CONTACT.instagramUser}`, ctx.email ? `email ${ctx.email}` : ''].filter(Boolean).join(', ');
   const svc = ctx.services.length ? ` Layanan yang tampil di situs: ${list(ctx.services.slice(0, 8))}.` : '';
   return [
     {

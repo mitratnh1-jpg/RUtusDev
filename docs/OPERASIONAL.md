@@ -52,7 +52,8 @@ Proyek punya `status` (draft/published/archived) dan `published_at` (terbit pert
 - [ ] Domain final di `ALLOWED_ORIGIN`; WhatsApp/email/statistik di Settings admin (kosong = disembunyikan)
 - [ ] Testimoni asli ditambahkan di admin (hanya dengan izin klien) atau dibiarkan kosong
 - [ ] Secret: `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET`, `RESEND_API_KEY`/`NOTIFY_WEBHOOK_URL`
-- [ ] Supabase Attack Protection (CAPTCHA) aktif, sign-up publik mati
+- [ ] Supabase Attack Protection (CAPTCHA) aktif, sign-up publik mati (portal pelanggan tetap berfungsi: akun dibuat Worker, lihat docs/PORTAL.md)
+- [ ] Migration `supabase/migrations/20261128_001_customer_portal_billing.sql` dijalankan; `RESEND_API_KEY` terpasang (wajib untuk pendaftaran pelanggan)
 - [ ] Lead tes → notifikasi masuk; workflow backup dijalankan manual sekali dan hasilnya terverifikasi
 - [ ] Turnstile site key & secret terpasang; kirim form tes → lead muncul di admin
 - [ ] MFA aktif di akun admin (admin → Keamanan & Log), lalu `REQUIRE_MFA` = `"1"` di `wrangler.jsonc`; simpan kode cadangan/kunci autentikator di password manager; hanya satu admin di `admin_profiles`

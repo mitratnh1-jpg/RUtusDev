@@ -4,6 +4,7 @@ import { buildPdf } from './pdf';
 import { handleChat, type AiBinding } from './chat';
 import { secure } from './security';
 import { PROJECT_EMBED, PROJECT_LIST_COLS, shapeProject } from './projects';
+import { customerApi, billingAdmin, BILLING_TABLES, type Deps as BillingDeps } from './customer';
 
 export interface Env {
   ASSETS: Fetcher; MEDIA: R2Bucket;
@@ -14,6 +15,10 @@ export interface Env {
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_ADMIN?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_CHAT?: { limit(o: { key: string }): Promise<{ success: boolean }> }; // chatbot publik (/api/chat)
+  // Portal pelanggan (worker/customer.ts): pendaftaran/verifikasi ulang/lupa sandi (5/mnt), login/verify/reset (8/mnt), API pelanggan (120/mnt)
+  RATE_LIMITER_REG?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_CLOGIN?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_CUSTOMER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   AI?: AiBinding; CHAT_MODEL?: string; CHAT_ENABLED?: string; // chatbot: Workers AI (binding "ai"); CHAT_ENABLED="false" mematikan AI
   // Cloudflare Images binding: ubah ukuran & format (AVIF/WebP) gambar saat disajikan. Tidak ada = sajikan berkas asli.
   IMAGES?: { input(s: ReadableStream): { transform(o: { width?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
@@ -79,7 +84,7 @@ async function notifyLead(env: Env, l: { name: string; email: string; whatsapp: 
     const html = `<h2>Prospek baru dari website</h2><p><b>Nama:</b> ${esc(l.name)}<br><b>Email:</b> ${esc(l.email)}<br><b>WhatsApp:</b> ${esc(l.whatsapp || '-')}<br><b>Layanan:</b> ${esc(svc)}</p><p><b>Kebutuhan:</b><br>${esc(l.brief || '-').replace(/\n/g, '<br>')}</p>`;
     jobs.push(fetch('https://api.resend.com/emails', { method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.NOTIFY_FROM || 'RUtusdev <leads@rutusdev.com>', to, reply_to: l.email, subject: `Prospek baru: ${l.name.slice(0, 60)} (${svc})`, html }) })
+      body: JSON.stringify({ from: env.NOTIFY_FROM || 'RUtusdev <halo@rutusdev.com>', to, reply_to: l.email, subject: `Prospek baru: ${l.name.slice(0, 60)} (${svc})`, html }) })
       .then(r => { if (!r.ok) console.error('notify email', r.status); }));
   }
   if (env.NOTIFY_WEBHOOK_URL && /^https:\/\//.test(env.NOTIFY_WEBHOOK_URL)) {
@@ -121,15 +126,17 @@ const rowsRes = (x: Rows, shape: (r: any[]) => any[] = r => r) =>
 // Peran yang tidak dikenal tidak punya hak apa pun (fail closed).
 type Level = 'r' | 'w' | 'd';
 const PERM: Record<string, Record<string, string>> = {
-  admin:  { content: 'rwd', crm: 'rwd', finance: 'rwd', logs: 'r' },
-  editor: { content: 'rw',  crm: '',    finance: '',    logs: '' },
-  viewer: { content: 'r',   crm: 'r',   finance: 'r',   logs: '' },
+  admin:  { content: 'rwd', crm: 'rwd', finance: 'rwd', logs: 'r', billing: 'rwd' },
+  editor: { content: 'rw',  crm: '',    finance: '',    logs: '',  billing: '' },
+  viewer: { content: 'r',   crm: 'r',   finance: 'r',   logs: '',  billing: 'r' },
 };
 const GROUP: Record<string, string> = {
   services: 'content', projects: 'content', project_categories: 'content', technologies: 'content', articles: 'content',
   testimonials: 'content', clients: 'content', media: 'content', settings: 'content',
   leads: 'crm', organizations: 'crm', contacts: 'crm', deals: 'crm', interactions: 'crm', tasks: 'crm', projects_delivery: 'crm',
   proposals: 'finance', invoices: 'finance', activity_logs: 'logs',
+  // Portal pelanggan & penagihan (worker/customer.ts). Tulis = admin saja; viewer hanya baca.
+  billing_summary: 'billing', plans: 'billing', customers: 'billing', orders: 'billing', subscriptions: 'billing', billing_invoices: 'billing', usage: 'billing',
 };
 const can = (role: string, group: string, lv: Level) => (PERM[role]?.[group] || '').includes(lv);
 const LEVEL: Record<string, Level> = { GET: 'r', POST: 'w', PUT: 'w', PATCH: 'w', DELETE: 'd' };
@@ -344,10 +351,11 @@ async function security(req: Request, env: Env, me: Me, what?: string, sub?: str
     }
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (what === 'admins') {
-      const [profiles, users] = await Promise.all([rows('admin_profiles?select=user_id,display_name,role,created_at&order=created_at.asc&limit=100'),
-        fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?per_page=200`, { headers: keyHdr(env.SUPABASE_SERVICE_ROLE_KEY) })
-          .then(r => (r.ok ? r.json() : { users: [] })).catch(() => ({ users: [] })) as Promise<{ users?: any[] }>]);
-      const byId = new Map((users.users || []).map((u: any) => [u.id, u]));
+      const profiles = await rows('admin_profiles?select=user_id,display_name,role,created_at&order=created_at.asc&limit=100');
+      // Tiap admin dicari langsung: daftar pengguna Auth kini juga berisi pelanggan portal sehingga 200 pertama bisa tidak memuat admin.
+      const found = await Promise.all(profiles.filter(p => UUID.test(p.user_id)).map(p => fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${p.user_id}`, { headers: keyHdr(env.SUPABASE_SERVICE_ROLE_KEY) })
+        .then(r => (r.ok ? r.json() : null)).catch(() => null) as Promise<any>));
+      const byId = new Map(found.filter(Boolean).map((u: any) => [u.id, u]));
       return json(profiles.map(p => ({ user_id: p.user_id, name: p.display_name || '', role: p.role, created_at: p.created_at,
         email: byId.get(p.user_id)?.email || '', last_sign_in_at: byId.get(p.user_id)?.last_sign_in_at || null })));
     }
@@ -472,6 +480,7 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
     return json({ ok: true });
   }
   if (id && !UUID.test(id)) return json({ error: 'bad_id' }, 400);
+  if (BILLING_TABLES.has(table)) return billingAdmin(req, env, billingDeps, me, table, id, action);
 
   if (table === 'media') {
     if (req.method === 'GET') { const x = await fetchRows(env, new URL(req.url), 'media?select=*&order=created_at.desc'); return x.ok ? rowsRes(x) : json({ error: 'db' }, 500); }
@@ -726,6 +735,9 @@ async function media(req: Request, env: Env, ctx: ExecutionContext, key: string)
     'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept' } });
 }
 
+// Ketergantungan yang dipakai worker/customer.ts (diberikan sebagai objek agar tidak ada impor melingkar, seperti handleChat).
+const billingDeps: BillingDeps = { json, sb, clean, overLimit, sameOrigin, verifyTurnstile, log };
+
 const handler = {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(req.url);
@@ -746,9 +758,16 @@ const handler = {
       if (pathname === '/api/leads') return req.method === 'POST' ? handleLead(req, env, ctx) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/login') return req.method === 'POST' ? adminLogin(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/mfa') return req.method === 'POST' ? adminMfa(req, env) : json({ error: 'method' }, 405);
+      if (pathname.startsWith('/api/customer/')) return customerApi(req, env, pathname.slice(14).split('/').filter(Boolean), billingDeps);
       if (pathname.startsWith('/api/admin/')) return admin(req, env, pathname.slice(11).split('/').filter(Boolean), ctx);
       if (pathname.startsWith('/media/') && req.method === 'GET') return media(req, env, ctx, pathname.slice(7));
       if (pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
+      // Portal pelanggan (SPA React di index.html): rute /portal/* disajikan dari berkas yang sama, tidak diindeks mesin pencari.
+      if ((pathname === '/portal' || pathname.startsWith('/portal/')) && req.method === 'GET') {
+        const res = await env.ASSETS.fetch(new Request(new URL('/', req.url).toString(), { method: 'GET', headers: req.headers }));
+        const h = new Headers(res.headers); h.set('X-Robots-Tag', 'noindex, nofollow, noarchive'); h.set('Cache-Control', 'no-store');
+        return new Response(res.body, { status: res.status, headers: h });
+      }
       const pg = await pages(req, env, pathname.replace(/(.)\/$/, '$1'));
       if (pg) return pg;
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }

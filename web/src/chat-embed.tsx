@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CONTACT } from '../../shared/siteFacts';
 import { createRoot } from 'react-dom/client';
 import Chat from './Chat';
 
@@ -13,8 +14,8 @@ function Embed() {
     const done = (c: Content | null) => {
       const ct = c?.settings?.contact ?? {};
       setP({
-        wa: /^\d{6,16}$/.test(ct.whatsapp || '') ? ct.whatsapp! : '',  // kosong = tombol WhatsApp disembunyikan
-        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email || '') ? ct.email! : 'hello@rutusdev.com',
+        wa: /^\d{6,16}$/.test(ct.whatsapp || '') ? ct.whatsapp! : CONTACT.whatsapp,
+        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email || '') ? ct.email! : CONTACT.email,
         services: Array.isArray(c?.services) ? c!.services!.map(x => String(x.title || '')).filter(Boolean) : [],
       });
     };

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CHAT_QUICK_IDS, buildChatFaqs, matchFaq } from '../../shared/chatFaq';
 import { useSectionTheme } from './useSectionTheme';
+import { telegramNumberUrl } from '../../shared/siteFacts';
 import { onScrollFrame } from './scroll';
 
 // Chatbot "Asisten RUtusdev" (pola mengikuti Asisten MUHIBA).
@@ -224,6 +225,7 @@ export default function Chat({ wa, email, services }: Props) {
             <div className="chat-chips" aria-label="Pertanyaan cepat">
               <a className="chat-chip cta" href="/#contact" onClick={close}>Buka formulir</a>
               {waUrl && <a className="chat-chip cta" href={waUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+              {wa && <a className="chat-chip cta" href={telegramNumberUrl(wa)} target="_blank" rel="noopener noreferrer">Telegram</a>}
               {quick.map(f => <button key={f.id} type="button" className="chat-chip" disabled={loading} onClick={() => askQuick(f.id)}>{f.q}</button>)}
             </div>
             {(listening || voiceMsg) && <p className={'chat-voice' + (listening ? ' live' : '')} role="status">{listening ? 'Mendengarkan… silakan bicara' : voiceMsg}</p>}

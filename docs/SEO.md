@@ -5,6 +5,7 @@
 - **Halaman kata kunci (`/jasa`, `/jasa/:slug`)**: dirender Worker sebagai HTML penuh (tanpa JavaScript). Isi ada di `shared/seoData.ts`:
   6 wilayah (Jawa Tengah, Batang, Pekalongan, Kendal, Pemalang, Wonosobo, Banjarnegara) + 10 halaman kebutuhan (harga, aplikasi, kasir/stok, ERP/HRIS, toko online, vendor, redesign, maintenance, dst).
   Tiap halaman memuat title, description, canonical, breadcrumb, FAQ + JSON-LD (Service/ProfessionalService, BreadcrumbList, FAQPage).
+- **Formulir booking (`/booking`)**: dirender Worker (`worker/bookingPage.ts`) sebagai HTML penuh dengan `<form>` nyata, JSON-LD `ContactPage` + `ReserveAction`, masuk sitemap, ditautkan dari footer. Pengiriman lewat `web/public/booking.js` ke `/api/leads` (Turnstile + honeypot + rate limit sama dengan beranda). `/booking?pilih=<slug>` memilih layanan/paket awal.
 - **Sitemap (`/sitemap.xml`)**: beranda, `/jasa/*`, artikel, karya, layanan CMS, plus sitemap gambar (logo, OG, sampul artikel/karya). `lastmod` halaman `/jasa/*` = `SEO_LASTMOD` di `shared/seoData.ts`.
 - **robots.txt**: Allow semua, Disallow `/api/`, menunjuk sitemap. Panel admin dilindungi header `noindex`.
 

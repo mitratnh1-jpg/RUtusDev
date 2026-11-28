@@ -48,12 +48,14 @@ export const TAB_ICON: Record<string, string> = {
   proposals: 'doc', invoices: 'card', tasks: 'check', projects_delivery: 'flag', services: 'layers', projects: 'folder',
   project_categories: 'tag', technologies: 'cpu', articles: 'doc', testimonials: 'chat', clients: 'award', media: 'image',
   settings: 'sliders', keamanan: 'shield',
+  customers: 'users', plans: 'layers', orders: 'deal', subscriptions: 'card', billing_invoices: 'wallet', usage: 'trend',
 };
 
 // Pengelompokan menu samping (gaya Muhiba: label kelompok kecil huruf kapital).
 export const NAV_GROUPS: [string, string[]][] = [
   ['Utama', ['ringkasan']],
   ['Penjualan', ['leads', 'pipeline', 'deals', 'organizations', 'contacts', 'interactions']],
+  ['Langganan', ['customers', 'plans', 'orders', 'subscriptions', 'billing_invoices', 'usage']],
   ['Proyek & Keuangan', ['proposals', 'invoices', 'tasks', 'projects_delivery']],
   ['Konten Website', ['services', 'projects', 'project_categories', 'technologies', 'articles', 'testimonials', 'clients', 'media', 'settings']],
   ['Sistem', ['keamanan']],

@@ -3,6 +3,7 @@ import { T, GRP, rp } from './meta';
 import { ACT, SVC } from './util';
 import { useLoad, Status } from './ui';
 import { Icon } from './icons';
+import { BillingKpi } from './Billing';
 import type { Can, Row } from './types';
 
 const mk = (y: number, mo: number) => `${y}-${String(mo + 1).padStart(2, '0')}`;
@@ -65,6 +66,7 @@ export default function Dashboard({ can, onNav }: { can: Can; onNav: (k: string)
           <div className="kh"><small>{l}</small><span className={'chip ' + tone}><Icon n={ic} /></span></div>
           <b>{v}</b><span>{s2}</span>
         </div>))}</div>
+      {can('billing', 'r') && <BillingKpi onNav={onNav} />}
       <div className="g12">
         <div className="c5">
           <section className="box"><h3>Pintasan Pengelolaan</h3>

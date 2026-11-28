@@ -1,6 +1,9 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+// Portal pelanggan dimuat terpisah (lazy) agar tidak menambah ukuran bundel halaman publik.
+const Portal = lazy(() => import('./portal/Portal'));
+const isPortal = /^\/portal(\/|$)/.test(location.pathname);
 import './tailwind.css';
 
 // Cloudflare Web Analytics (tanpa cookie). Aktif hanya bila VITE_CF_BEACON_TOKEN diisi (32 karakter hex).
@@ -12,4 +15,4 @@ if (beacon && /^[a-f0-9]{32}$/i.test(beacon)) {
   document.head.appendChild(s);
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{isPortal ? <Suspense fallback={null}><Portal /></Suspense> : <App />}</StrictMode>);

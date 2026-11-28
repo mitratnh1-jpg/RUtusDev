@@ -4,6 +4,7 @@ import { T, GRP, L } from './meta';
 import Login from './Login';
 import Crud from './Crud';
 import Dashboard from './Dashboard';
+import Billing from './Billing';
 import Security from './Security';
 import { Pipeline, Media, Settings } from './Views';
 import { Icon, TAB_ICON, NAV_GROUPS } from './icons';
@@ -79,6 +80,7 @@ export default function App() {
             {t.dash ? <Dashboard can={can} onNav={go} />
               : t.security ? <Security me={me} can={can} onChanged={load} onLogout={logout} />
               : t.pipeline ? <Pipeline can={can} />
+              : t.billing ? <Billing key={cur} tab={cur} can={can} />
               : t.media ? <Media can={can} />
               : t.settings ? <Settings can={can} />
               : <Crud key={cur} tab={cur} can={can} />}
