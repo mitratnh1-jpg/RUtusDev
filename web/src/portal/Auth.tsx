@@ -108,7 +108,7 @@ function RegisterPane({ go, active }: Nav & { active: boolean }) {
   );
   return (
     <div className="pa-wrap pa-wrap--wide">
-      <Head title="Daftar akun pelanggan" sub="Akun ini khusus portal pelanggan, terpisah dari panel administrator." />
+      <Head title="Daftar akun pelanggan" sub="Silakan daftar jika ingin berlangganan cloud bulanan." />
       <form className="pa-form" onSubmit={submit} noValidate>
         <div className="pa-two">
           <label>Nama<input value={f.name} maxLength={120} onChange={e => set('name', e.target.value)} autoComplete="name" required /></label>
