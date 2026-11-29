@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CONTACT, contactLinks, CONTACT_ICON } from '../../shared/siteFacts';
 import Dots from './Dots';
 import Defer from './Defer';
@@ -13,7 +13,8 @@ import { KATALOG, ICON_SVG } from '../../shared/katalog';
 import { pickService } from './formPick';
 import { PANDUAN_PATH, PANDUAN_TITLE, PANDUAN_DATE, PANDUAN_COVER } from '../../shared/panduanMeta';
 import { CARA_PATH, CARA_TITLE, CARA_DATE, CARA_COVER } from '../../shared/caraKerjaMeta';
-import type { Article, Client, Project, Service, Stats, Testimonial } from './types';
+import { NAV_REGIONS, NAV_OFFERS } from '../../shared/seoNav';
+import type { Article, Client, Content, Project, Service, Stats, Testimonial } from './types';
 
 const COVER = /^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 const SLUG = /^[a-z0-9-]+$/;
@@ -34,24 +35,89 @@ function Mark() {
   );
 }
 
-function Nav() {
+// ---- Pencarian navbar: indeks statis (halaman, katalog, wilayah) + konten CMS (artikel, karya, layanan), dicari di sisi browser ----
+type SItem = { t: string; d?: string; h: string; g: string; k?: string };
+const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const STATIC_SEARCH: SItem[] = [
+  { t: 'Cara kerja & sistem layanan', d: 'Alur pemesanan, paket, hosting, biaya, jaminan', h: CARA_PATH, g: 'Halaman', k: 'proses alur biaya' },
+  { t: 'Katalog layanan & harga', d: 'Daftar paket dan estimasi harga', h: '/layanan', g: 'Halaman', k: 'harga biaya tarif' },
+  { t: 'Semua layanan & wilayah', d: 'Jasa website per wilayah Jawa Tengah', h: '/jasa', g: 'Halaman' },
+  { t: 'Booking konsultasi', d: 'Jadwalkan konsultasi', h: '/booking', g: 'Halaman', k: 'jadwal kontak' },
+  { t: 'Portal pelanggan', d: 'Masuk, tagihan, langganan, pemakaian', h: '/portal', g: 'Halaman', k: 'login masuk akun konsumen' },
+  ...([['#work', 'Karya', 'Proyek yang sudah kami bangun'], ['#process', 'Proses', 'Tahapan pengerjaan'], ['#technology', 'Teknologi', 'Stack yang kami gunakan'], ['#packages', 'Paket', 'Paket dan estimasi harga'], ['#articles', 'Artikel', 'Tulisan dan panduan'], ['#contact', 'Kontak', 'Hubungi kami lewat WhatsApp atau email']] as const).map(([h, t, d]) => ({ t, d, h, g: 'Bagian halaman' })),
+  ...KATALOG.map(k => ({ t: k.short, d: k.headline, h: `/layanan/${k.slug}`, g: 'Katalog', k: k.title + ' ' + k.summary + ' ' + k.groups.flatMap(gr => gr.items.map(i => i.n)).join(' ') })),
+  ...NAV_OFFERS.map(([sl, l]) => ({ t: l, h: `/jasa/${sl}`, g: 'Layanan' })),
+  ...NAV_REGIONS.map(([sl, n]) => ({ t: `Jasa website ${n}`, h: `/jasa/${sl}`, g: 'Wilayah' })),
+];
+function runSearch(items: SItem[], q: string): SItem[] {
+  const full = norm(q).trim(), tokens = full.split(/[^a-z0-9]+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const out: [number, SItem][] = [];
+  for (const it of items) {
+    const title = norm(it.t), hay = title + ' ' + norm(it.d || '') + ' ' + norm(it.k || '') + ' ' + norm(it.g);
+    if (!tokens.every(t => hay.includes(t))) continue;
+    let sc = title.includes(full) ? 4 : 0;
+    for (const t of tokens) { if (title.includes(t)) sc += 2; if (title.startsWith(t)) sc += 1; }
+    out.push([sc, it]);
+  }
+  return out.sort((x, y) => y[0] - x[0]).slice(0, 8).map(x => x[1]);
+}
+function SearchIcon() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></svg>;
+}
+function SearchField({ q, setQ, inputRef, onEnter, onEsc }: { q: string; setQ: (v: string) => void; inputRef: RefObject<HTMLInputElement>; onEnter: () => void; onEsc: () => void }) {
+  return (
+    <div className="srch-field">
+      <input ref={inputRef} type="search" inputMode="search" enterKeyHint="search" autoComplete="off" spellCheck={false} placeholder="Cari layanan, harga, artikel…" aria-label="Cari di situs"
+        value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } else if (e.key === 'Escape') onEsc(); }} />
+      <span className="srch-ico"><SearchIcon /></span>
+    </div>
+  );
+}
+function SearchResults({ q, results }: { q: string; results: SItem[] }) {
+  if (!q.trim()) return null;
+  return (
+    <ul className="srch-list">
+      {results.length
+        ? results.map(r => <li key={r.g + r.h + r.t}><a href={r.h}><b>{r.t}</b><small><i>{r.g}</i>{r.d ? ' · ' + r.d : ''}</small></a></li>)
+        : <li className="srch-none">Tidak ada hasil untuk “{q.trim()}”. <a href="#contact">Tanyakan langsung →</a></li>}
+    </ul>
+  );
+}
+
+function Nav({ c }: { c: Content | null }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
+  const [dd, setDd] = useState(false);  // menu "Katalog layanan" (dropdown desktop / akordeon seluler)
+  const [sr, setSr] = useState(false);  // panel pencarian desktop
+  const [q, setQ] = useState('');
+  const mInput = useRef<HTMLInputElement>(null), dInput = useRef<HTMLInputElement>(null);
   const links: [string, string][] = [['/cara-kerja', 'Cara kerja'], ['#work', 'Karya'], ['#process', 'Proses'], ['#technology', 'Teknologi'], ['#packages', 'Paket'], ['#articles', 'Artikel'], ['#contact', 'Kontak']];
-  const [dd, setDd] = useState(false);  // menu "Katalog layanan"
+  const index = useMemo(() => {
+    const dyn: SItem[] = [];
+    for (const a of c?.articles ?? []) { const h = a.href || (a.slug && SLUG.test(a.slug) ? `/articles/${a.slug}` : ''); if (h) dyn.push({ t: a.title, d: a.excerpt, h, g: 'Artikel' }); }
+    for (const p of c?.projects ?? []) if (p.slug && SLUG.test(p.slug)) dyn.push({ t: p.title, d: p.summary, h: `/work/${p.slug}`, g: 'Karya', k: [p.category, ...(p.technologies || [])].filter(Boolean).join(' ') });
+    for (const v of c?.services ?? []) if (v.slug && SLUG.test(v.slug)) dyn.push({ t: v.title, d: v.summary, h: `/services/${v.slug}`, g: 'Layanan' });
+    return [...dyn, ...STATIC_SEARCH];
+  }, [c]);
+  const results = useMemo(() => runSearch(index, q), [index, q]);
+  const searching = q.trim().length > 0;
+  const closeAll = () => { setOpen(false); setDd(false); setSr(false); setQ(''); };
+  const go = () => { const r = results[0]; if (r) { closeAll(); window.location.href = r.h; } };
   useEffect(() => {
-    if (!dd) return;
-    const close = () => setDd(false), esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDd(false); };
+    if (!dd && !sr) return;
+    const close = () => { setDd(false); setSr(false); }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDd(false); setSr(false); } };
     document.addEventListener('click', close); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
-  }, [dd]);
-  // Menu seluler & dropdown katalog menutup otomatis begitu halaman digulir (ambang 8px agar getaran kecil/perubahan address bar tidak menutupnya).
+  }, [dd, sr]);
+  // Menu, dropdown, dan pencarian menutup otomatis begitu halaman digulir (ambang 8px). Saat kolom cari sedang fokus, abaikan:
+  // papan ketik seluler menggeser tampilan dan tidak boleh menutup menu.
   useEffect(() => {
-    if (!open && !dd) return;
-    const y0 = window.scrollY, f = () => { if (Math.abs(window.scrollY - y0) > 8) { setOpen(false); setDd(false); } };
+    if (!open && !dd && !sr) return;
+    const y0 = window.scrollY, f = () => { if (document.activeElement instanceof HTMLInputElement) return; if (Math.abs(window.scrollY - y0) > 8) { setOpen(false); setDd(false); setSr(false); } };
     window.addEventListener('scroll', f, { passive: true });
     return () => window.removeEventListener('scroll', f);
-  }, [open, dd]);
+  }, [open, dd, sr]);
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('[data-nav]'));
     let cur = 'dark';
@@ -66,25 +132,37 @@ function Nav() {
   return (
     <header className={`nav nav-${theme}${open ? ' is-open' : ''}`}>
       <a className="logo" href="#top"><Mark />RUtusdev</a>
-      <nav className={'nav-links' + (open ? ' open' : '')} onClick={() => setOpen(false)}>
-        <div className={'nav-dd' + (dd ? ' open' : '')}>
-          <button type="button" className="nav-dd-btn" aria-haspopup="true" aria-expanded={dd} onClick={e => { e.stopPropagation(); setDd(v => !v); }}>Katalog layanan<i aria-hidden="true" /></button>
-          <div className="nav-dd-menu"><div className="nav-dd-panel">
-            {KATALOG.filter(k => k.kind === 'price').map(k => (
-              <a key={k.slug} href={`/layanan/${k.slug}`}>
-                <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON_SVG[k.icon] }} /></span>
-                <span><b>{k.short}</b><small>{k.headline}</small></span>
-              </a>
-            ))}
-            <a className="nav-dd-all" href="/layanan">Lihat semua katalog &amp; harga →</a>
-          </div></div>
+      <nav className={'nav-links' + (open ? ' open' : '')} aria-label="Menu utama" onClick={e => { if ((e.target as HTMLElement).closest('a')) closeAll(); }}>
+        <div className="nav-m-only nav-m-search">
+          <SearchField q={q} setQ={setQ} inputRef={mInput} onEnter={go} onEsc={() => setQ('')} />
+          <SearchResults q={q} results={results} />
         </div>
-        {links.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
+        {!searching && <>
+          <div className={'nav-dd' + (dd ? ' open' : '')}>
+            <button type="button" className="nav-dd-btn" aria-haspopup="true" aria-expanded={dd} onClick={e => { e.stopPropagation(); setDd(v => !v); setSr(false); }}>Katalog layanan<i aria-hidden="true" /></button>
+            <div className="nav-dd-menu"><div className="nav-dd-panel">
+              {KATALOG.filter(k => k.kind === 'price').map(k => (
+                <a key={k.slug} href={`/layanan/${k.slug}`}>
+                  <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON_SVG[k.icon] }} /></span>
+                  <span><b>{k.short}</b><small>{k.headline}</small></span>
+                </a>
+              ))}
+              <a className="nav-dd-all" href="/layanan">Lihat semua katalog &amp; harga →</a>
+            </div></div>
+          </div>
+          {links.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
+          <a className="btn btn-blue nav-m-only nav-m-cta" href="#contact">Hubungi kami</a>
+        </>}
       </nav>
       <div className="nav-actions">
+        <button type="button" className="nav-search-btn" aria-label="Cari" aria-expanded={sr} onClick={e => { e.stopPropagation(); setDd(false); setSr(v => { if (!v) window.setTimeout(() => dInput.current?.focus(), 40); return !v; }); }}><SearchIcon /></button>
         <a className="btn btn-ghost" href="/portal">Masuk</a>
-        <a className="btn btn-blue" href="#contact">Hubungi kami</a>
-        <button className="burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><i /><i /><i /></button>
+        <a className="btn btn-blue nav-contact" href="#contact">Hubungi kami</a>
+        <button className="burger" aria-label={open ? 'Tutup menu' : 'Menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><i /><i /><i /></button>
+      </div>
+      <div className={'nav-search-pop' + (sr ? ' open' : '')} onClick={e => e.stopPropagation()}>
+        <SearchField q={q} setQ={setQ} inputRef={dInput} onEnter={go} onEsc={() => { setQ(''); setSr(false); }} />
+        <SearchResults q={q} results={results} />
       </div>
     </header>
   );
@@ -563,7 +641,7 @@ export default function App() {
   return (
     <>
       <Progress />
-      <Nav />
+      <Nav c={c} />
       <main id="top">
         <Hero h={h} />
         <Services items={c?.services ?? []} loading={loading} />
