@@ -130,26 +130,31 @@ function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean
     </span>
   );
 }
-// Hero: empat slot berdampingan (satu per kelompok teknologi), tanpa label jenis. Tiap slot ganti merek tiap 2,5 detik dengan
-// slide ke atas; slot digeser waktunya (0,625 dtk) supaya bergantian satu per satu, bukan serempak.
-function TickSlot({ items, offset }: { items: TechItem[]; offset: number }) {
-  const [st, setSt] = useState<{ cur: number; prev: number | null }>({ cur: 0, prev: null });
+// Ticker teknologi ala Docker: satu pengatur waktu untuk empat slot. Tiap 2,5 detik HANYA satu slot yang ganti merek
+// (bergiliran 1→2→3→4), dengan geser tipis ke atas + memudar; slot lain diam. Kelompok teknologi tidak ditampilkan di Hero.
+function useTickCount() {
+  const [n, setN] = useState(0);
   useEffect(() => {
     if (reducedMotion()) return;
-    let iv = 0;
-    const step = () => setSt(x => ({ cur: (x.cur + 1) % items.length, prev: x.cur }));
-    const t0 = window.setTimeout(() => { step(); iv = window.setInterval(step, TECH_ROTATE_MS); }, TECH_ROTATE_MS + offset);
-    return () => { window.clearTimeout(t0); window.clearInterval(iv); };
-  }, [items.length, offset]);
+    const t = window.setInterval(() => setN(x => x + 1), TECH_ROTATE_MS);
+    return () => window.clearInterval(t);
+  }, []);
+  return n;
+}
+// Jumlah pergantian slot ke-j setelah n detak: detak ke-k menggerakkan slot (k-1) % jumlahSlot.
+const slotAdv = (n: number, j: number) => Math.floor((n + TECH_GROUPS.length - 1 - j) / TECH_GROUPS.length);
+function TickSlot({ items, adv }: { items: TechItem[]; adv: number }) {
+  const cur = adv % items.length, prev = adv > 0 ? (adv - 1) % items.length : null;
   return (
     <div className="hero-slot">
-      {st.prev !== null && <span className="hero-tick out" key={'o' + items[st.prev].name} aria-hidden="true"><TechLogo item={items[st.prev]} compact /></span>}
-      <span className={'hero-tick' + (st.prev !== null ? ' in' : '')} key={'i' + items[st.cur].name}><TechLogo item={items[st.cur]} compact /></span>
+      {prev !== null && <span className="hero-tick out" key={'o' + adv} aria-hidden="true"><TechLogo item={items[prev]} compact /></span>}
+      <span className={'hero-tick' + (adv > 0 ? ' in' : '')} key={'i' + adv}><TechLogo item={items[cur]} compact /></span>
     </div>
   );
 }
 function HeroTech() {
-  return <div className="hero-ticker" aria-live="off">{TECH_GROUPS.map((g, i) => <TickSlot key={g.label} items={g.items} offset={i * 625} />)}</div>;
+  const n = useTickCount();
+  return <div className="hero-ticker" aria-live="off">{TECH_GROUPS.map((g, i) => <TickSlot key={g.label} items={g.items} adv={slotAdv(n, i)} />)}</div>;
 }
 
 function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string } }) {
@@ -371,6 +376,7 @@ function Process() {
 }
 
 function Technology() {
+  const tick = useTickCount();
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard?.writeText('npm create rutusdev@latest'); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
@@ -384,7 +390,7 @@ function Technology() {
             {TECH_GROUPS.map((g, i) => (
               <div className="technology-col" key={g.label}>
                 <b className="technology-col-label">{g.label}</b>
-                <TickSlot items={g.items} offset={i * 625} />
+                <TickSlot items={g.items} adv={slotAdv(tick, i)} />
               </div>
             ))}
           </div>

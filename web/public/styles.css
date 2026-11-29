@@ -1329,3 +1329,30 @@ button:focus-visible, a:focus-visible {
   .hero-ticker .tech-logo.compact img{width:22px;height:22px;max-width:22px}
   .hero-ticker .tech-logo.compact b{font-size:15px}
 }
+
+/* ===== Efek ticker ala Docker: geser tipis + memudar, tanpa potongan/bingkai; hanya satu slot berganti tiap 2,5 detik ===== */
+.hero-slot{overflow:visible;-webkit-mask-image:none;mask-image:none}
+.hero-tick.in{animation:tick-in .55s cubic-bezier(.22,1,.36,1) both}
+.hero-tick.out{animation:tick-out .45s cubic-bezier(.4,0,1,1) both}
+@keyframes tick-in{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tick-out{from{transform:none;opacity:1}to{transform:translateY(-14px);opacity:0}}
+
+/* ===== Hero smartphone, huruf lebih kecil dan tenang (acuan: hero Docker) ===== */
+@media(max-width:760px){
+  .hero{padding:100px 0 28px}
+  .hero .wrap{padding-inline:22px}
+  .hero .badge{margin-bottom:20px;font-size:10px;letter-spacing:.08em;max-width:34ch}
+  .hero .badge .dot{margin-top:3px;width:6px;height:6px}
+  .hero h1{font-size:clamp(27px,8.2vw,34px);line-height:1.12;letter-spacing:-.03em}
+  .hero-side{margin-top:18px}
+  .hero .lead{font-size:15px;line-height:1.6;max-width:36ch;opacity:.66}
+  .hero .row{gap:10px;margin-top:24px}
+  .hero .row .btn{padding:14px 18px;font-size:15px;border-radius:10px}
+  .hero-logos{margin-top:26px;padding-top:18px}
+  .hero-ticker{grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}
+  .hero-slot{height:64px}
+  .hero-ticker .tech-logo.compact{flex-direction:column;justify-content:center;gap:7px;width:100%;text-align:center}
+  .hero-ticker .tech-logo.compact img{width:24px;height:24px;max-width:24px}
+  .hero-ticker .tech-logo.compact b{font-size:11px;letter-spacing:-.02em}
+  .hero-tick{justify-content:center}
+}
