@@ -267,6 +267,7 @@ function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: 
   return (
     <section className="hero" data-nav="dark" ref={root}>
       <Dots />
+      <Swarm hero />
       {['Website', 'CMS', 'API', 'CRM'].map((t, i) => <span key={t} className={'tag t' + (i + 1)} aria-hidden="true">{t}</span>)}
       <div className="wrap hero-in">
         <p className="badge"><i className="dot" />{h.eyebrow || 'Software house & jasa pembuatan website Jawa Tengah'}</p>
