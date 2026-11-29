@@ -92,14 +92,14 @@ function Nav() {
 
 // Kelompok teknologi yang benar-benar digunakan pada implementasi RUtusDev.
 // Satu indeks aktif dibagikan oleh Hero dan bagian Teknologi agar keduanya selalu sinkron.
-type TechItem = { name: string; slug: string; color: string };
+type TechItem = { name: string; slug: string; color: string; src?: string };
 type TechGroup = { label: string; items: TechItem[] };
 const TECH_GROUPS: TechGroup[] = [
   { label: 'Cloud & Hosting', items: [
     { name: 'Cloudflare', slug: 'cloudflare', color: 'F38020' },
     { name: 'Vercel', slug: 'vercel', color: 'FFFFFF' },
     { name: 'Netlify', slug: 'netlify', color: '00C7B7' },
-    { name: 'AWS', slug: 'amazonaws', color: 'FF9900' },
+    { name: 'AWS', slug: 'aws', color: 'FF9900', src: '/tech/aws.svg' },
   ] },
   { label: 'Backend & BaaS', items: [
     { name: 'Supabase', slug: 'supabase', color: '3FCF8E' },
@@ -120,18 +120,33 @@ const TECH_GROUPS: TechGroup[] = [
     { name: 'SQLite', slug: 'sqlite', color: '003B57' },
   ] },
 ];
-const HERO_TECHS = TECH_GROUPS.flatMap(group => group.items);
 const TECH_ROTATE_MS = 2500;
+const ALL_TECH: TechItem[] = TECH_GROUPS.flatMap(g => g.items);
 function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean }) {
-  const [failed, setFailed] = useState(false);
   return (
     <span className={'tech-logo' + (compact ? ' compact' : '')}>
-      {failed && item.name === 'AWS' ? <svg className="aws-fallback" viewBox="0 0 48 32" aria-hidden="true"><text x="2" y="19" fontSize="15" fontWeight="bold" fill="currentColor">aws</text><path d="M5 25 Q24 34 42 23" stroke="#FF9900" strokeWidth="3" fill="none" strokeLinecap="round"/></svg> : <img src={item.name === 'AWS' ? 'https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/amazonaws.svg' : `https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+      <img src={item.src || `https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading={compact ? 'eager' : 'lazy'} decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
       <b>{item.name}</b>
     </span>
   );
 }
-function Hero({ h, techIndex, heroTechIndex }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string }; techIndex: number; heroTechIndex: number }) {
+// Hero: satu merek per 2,5 detik; merek lama meluncur ke atas, merek berikutnya naik dari bawah. Tanpa label jenis.
+function HeroTech() {
+  const [st, setSt] = useState<{ cur: number; prev: number | null }>({ cur: 0, prev: null });
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const t = window.setInterval(() => setSt(x => ({ cur: (x.cur + 1) % ALL_TECH.length, prev: x.cur })), TECH_ROTATE_MS);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div className="hero-ticker" aria-live="off">
+      {st.prev !== null && <span className="hero-tick out" key={'o' + ALL_TECH[st.prev].name} aria-hidden="true"><TechLogo item={ALL_TECH[st.prev]} compact /></span>}
+      <span className={'hero-tick' + (st.prev !== null ? ' in' : '')} key={'i' + ALL_TECH[st.cur].name}><TechLogo item={ALL_TECH[st.cur]} compact /></span>
+    </div>
+  );
+}
+
+function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string } }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = root.current!;
@@ -168,11 +183,8 @@ function Hero({ h, techIndex, heroTechIndex }: { h: { eyebrow?: string; headline
           <div className="row"><a className="btn btn-blue" href="#work">{h.cta_primary || 'Lihat karya'}</a><a className="btn btn-ghost" href="#contact">{h.cta_secondary || 'Jadwalkan konsultasi'}</a></div>
         </div>
       </div>
-      {/* Penyedia teknologi berganti otomatis; bagian Teknologi memakai indeks yang sama. */}
-      <div className="wrap hero-logos" aria-label={`Teknologi: ${HERO_TECHS[heroTechIndex].name}`}>
-        <div className="hero-tech-cycle" key={HERO_TECHS[heroTechIndex].name}>
-          <TechLogo item={HERO_TECHS[heroTechIndex]} compact />
-        </div>
+      <div className="wrap hero-logos" aria-label="Teknologi yang kami gunakan">
+        <HeroTech />
       </div>
       <i className="corners bottom" aria-hidden="true" />
     </section>
@@ -520,10 +532,9 @@ function ChatLoader({ wa, email, services }: { wa: string; email: string; servic
 export default function App() {
   const { c, loading } = useContentState(), s = c?.settings, h = s?.hero ?? {}, ct = s?.contact ?? {};
   const [techIndex, setTechIndex] = useState(0);
-  const [heroTechIndex, setHeroTechIndex] = useState(0);
   useEffect(() => {
-    // Rotasi merk tetap berjalan; preferensi reduced-motion hanya menonaktifkan animasi CSS.
-    const timer = window.setInterval(() => { setTechIndex(i => (i + 1) % TECH_GROUPS.length); setHeroTechIndex(i => (i + 1) % HERO_TECHS.length); }, TECH_ROTATE_MS);
+    if (reducedMotion()) return;
+    const timer = window.setInterval(() => setTechIndex(i => (i + 1) % TECH_GROUPS.length), TECH_ROTATE_MS);
     return () => window.clearInterval(timer);
   }, []);
   useReveal(loading ? 'loading' : c);  // jalan lagi saat skeleton diganti konten asli
@@ -549,7 +560,7 @@ export default function App() {
       <Progress />
       <Nav />
       <main id="top">
-        <Hero h={h} techIndex={techIndex} heroTechIndex={heroTechIndex} />
+        <Hero h={h} />
         <Services items={c?.services ?? []} loading={loading} />
         <Work items={c?.projects ?? []} loading={loading} />
         <Trust t={testi} stats={s?.stats} />
