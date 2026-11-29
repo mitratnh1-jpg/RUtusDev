@@ -1,20 +1,19 @@
 import { useEffect, useRef } from 'react';
 
-// Kawanan logo RUtusDev di kartu oranye "Bersama klien".
-// Diam: puluhan logo melayang pelan lalu bergantian membentuk KONTAINER (kotak bersusun) dan BARIS KODE (indentasi seperti editor).
-// Ditekan (mouse/sentuh/pena): gelombang kejut, logo terlempar, berputar dan memencar tak karuan dengan jejak warna.
-// Dilepas: semua kembali ke formasi dengan pegas yang memantul. Berhenti saat di luar layar; statis bila "kurangi gerakan".
+// Kartu oranye "Bersama klien": BOLA DUNIA berputar pelan, logo RUtusDev menempel di permukaannya (pita lintang seperti kotak/kontainer)
+// dan di satu cincin orbit, ikut berputar mengikuti alur bola.
+// Ditekan (mouse/sentuh/pena): gelombang kejut, logo terlepas dari bola, memencar tak karuan dalam 3D (berputar, berdenyut, berubah warna, berjejak).
+// Dilepas: semua tertarik kembali ke posisinya di bola yang masih berputar. Berhenti di luar layar; statis bila "kurangi gerakan".
 
-type Slot = { x: number; y: number; s: number };
-type Pt = {
-  x: number; y: number; vx: number; vy: number; a: number; va: number; s: number; k: number; ph: number; f: number;
-  hx: number; hy: number; hs: number; tr: number[];
+type P = {
+  x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  hx: number; hy: number; hz: number;               // posisi asal di kerangka bola
+  s: number; hs: number; a: number; va: number; f: number; k: number; ph: number; tr: number[];
 };
-type Frame = { slots: Slot[]; box?: [number, number, number, number]; kind: 'box' | 'code' | 'free' };
 
-// Bentuk logo (viewBox 24) sebagai Path2D: satu persegi atas + tiga persegi bawah, sudut membulat.
 const rr = (x: number, y: number, w = 6, r = 1.5) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${w - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${w - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
+const DEG = Math.PI / 180;
 
 export default function Swarm() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -25,52 +24,60 @@ export default function Swarm() {
     const ctx = g;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const top = new Path2D(rr(9, 5)), bottom = new Path2D([rr(2, 13), rr(9, 13), rr(16, 13)].join(''));
-    let w = 0, h = 0, raf = 0, vis = true, lastW = 0, lastH = 0, t0 = performance.now();
-    let pts: Pt[] = [], frames: Frame[] = [];
-    let press = 0, down = false;               // press: 0..1 (diperhalus), down: sedang ditekan
+    let w = 0, h = 0, cx = 0, cy = 0, R = 100, F = 400, raf = 0, vis = true, lastW = 0, lastH = 0, last = 0;
+    let yaw = 0.6, tilt = 0.4, press = 0, down = false;
+    let cY = 1, sY = 0, cT = 1, sT = 0;
+    let pts: P[] = [], order: P[] = [];
+    let wire: Float32Array[] = [], wproj: Float32Array[] = [];
     const m = { x: 0, y: 0 };
     const rings: { x: number; y: number; t: number }[] = [];
-
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    const T = [0, 0, 0];
 
-    // ---- formasi ----
+    const setRot = () => { cY = Math.cos(yaw); sY = Math.sin(yaw); cT = Math.cos(tilt); sT = Math.sin(tilt); };
+    const tf = (x: number, y: number, z: number) => {                 // putar Y (yaw) lalu miring X (tilt)
+      const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+      T[0] = x1; T[1] = y * cT - z1 * sT; T[2] = y * sT + z1 * cT;
+    };
+
     const build = () => {
-      const n = Math.round(Math.min(64, Math.max(26, (w * h) / 2600)));
-      const base = Math.min(24, Math.max(11, Math.min(w, h) / 8.5));
-      const padX = w * 0.12, padY = h * 0.14;
-      // 1) Kontainer: kisi kotak bersusun dalam bingkai
-      const cols = Math.max(3, Math.round(Math.sqrt(n * (w / h)))), rows = Math.ceil(n / cols);
-      const gx = (w - padX * 2) / cols, gy = (h - padY * 2 - 8) / rows;
-      const box: Slot[] = Array.from({ length: n }, (_, i) => ({
-        x: padX + gx * (i % cols + 0.5), y: padY + 8 + gy * (Math.floor(i / cols) + 0.5), s: Math.min(gx, gy) * 0.62 }));
-      // 2) Kode: baris berindentasi dengan panjang beragam, seperti editor
-      const code: Slot[] = [];
-      const cs = Math.min(base * 0.9, 16), step = cs * 1.28, per = Math.floor((w - padX * 2) / step);
-      const lines = Math.max(3, Math.floor((h - padY * 2) / (cs * 1.9)));
-      let r = 0;
-      while (code.length < n) {
-        const indent = [0, 1, 2, 2, 1, 3, 0, 1][r % 8], len = 2 + ((r * 5 + 3) % 6);
-        for (let i = 0; i < len && code.length < n; i++) {
-          const col = indent * 2 + i;
-          if (col >= per) break;
-          code.push({ x: padX + step * (col + 0.5), y: padY + cs + (r % lines) * cs * 1.9 + Math.floor(r / lines) * 0, s: cs });
+      R = Math.min(w, h) * 0.36; F = R * 4.2; cx = w / 2; cy = h / 2;
+      const ns = Math.round(Math.min(90, Math.max(30, (R * R) / 190)));
+      const base = Math.min(19, Math.max(9, R * 0.16));
+      const bands = 7, lats: number[] = [], cos: number[] = [];
+      for (let b = 0; b < bands; b++) { const lat = (-66 + (132 * b) / (bands - 1)) * DEG; lats.push(lat); cos.push(Math.cos(lat)); }
+      const sum = cos.reduce((a, b) => a + b, 0), homes: number[][] = [];
+      for (let b = 0; b < bands; b++) {
+        const cnt = Math.max(4, Math.round((ns * cos[b]) / sum));
+        for (let j = 0; j < cnt; j++) {
+          const lon = ((j + (b % 2) * 0.5) / cnt) * Math.PI * 2;
+          homes.push([R * cos[b] * Math.cos(lon), R * Math.sin(lats[b]), R * cos[b] * Math.sin(lon)]);
         }
-        r++;
-        if (r > 400) break;
       }
-      while (code.length < n) code.push({ x: rand(padX, w - padX), y: rand(padY, h - padY), s: cs });
-      // 3) Bebas: tersebar acak, melayang
-      const free: Slot[] = Array.from({ length: n }, () => ({ x: rand(w * 0.06, w * 0.94), y: rand(h * 0.08, h * 0.92), s: rand(base * 0.7, base * 1.25) }));
-      frames = [
-        { slots: box, kind: 'box', box: [padX - 10, padY - 4, w - padX + 10, h - padY + 4] },
-        { slots: code, kind: 'code', box: [padX - 12, padY - 6, w - padX + 12, h - padY + 6] },
-        { slots: free, kind: 'free' },
-      ];
-      pts = Array.from({ length: n }, (_, i) => {
-        const s0 = frames[0].slots[i];
-        return { x: rand(0, w), y: rand(0, h), vx: 0, vy: 0, a: rand(-1, 1), va: 0, s: base, k: rand(0.7, 1.3), ph: rand(0, 6.28), f: Math.random(),
-          hx: s0.x, hy: s0.y, hs: s0.s, tr: [] };
-      });
+      const rn = Math.round(ns * 0.16) + 5, rad = R * 1.34, rt = 0.45;
+      for (let j = 0; j < rn; j++) {                                    // cincin orbit miring, ikut berputar bersama bola
+        const u = (j / rn) * Math.PI * 2, x = rad * Math.cos(u), z = rad * Math.sin(u);
+        homes.push([x * Math.cos(rt), x * Math.sin(rt), z]);
+      }
+      pts = homes.map(([hx, hy, hz]) => ({ x: hx, y: hy, z: hz, vx: 0, vy: 0, vz: 0, hx, hy, hz, s: base, hs: base * rand(0.85, 1.15), a: 0, va: 0,
+        f: Math.random(), k: rand(0.7, 1.3), ph: rand(0, 6.28), tr: [] }));
+      order = pts.slice();
+      // kerangka kawat: 8 meridian, 5 paralel, 1 cincin
+      wire = [];
+      for (let i = 0; i < 8; i++) {
+        const phi = (i / 8) * Math.PI * 2, a: number[] = [];
+        for (let lat = -90; lat <= 90; lat += 10) { const L = lat * DEG; a.push(R * Math.cos(L) * Math.cos(phi), R * Math.sin(L), R * Math.cos(L) * Math.sin(phi)); }
+        wire.push(new Float32Array(a));
+      }
+      for (const lat of [-60, -30, 0, 30, 60]) {
+        const L = lat * DEG, a: number[] = [];
+        for (let lon = 0; lon <= 360; lon += 10) { const o = lon * DEG; a.push(R * Math.cos(L) * Math.cos(o), R * Math.sin(L), R * Math.cos(L) * Math.sin(o)); }
+        wire.push(new Float32Array(a));
+      }
+      const ring: number[] = [];
+      for (let lon = 0; lon <= 360; lon += 6) { const u = lon * DEG, x = rad * Math.cos(u), z = rad * Math.sin(u); ring.push(x * Math.cos(rt), x * Math.sin(rt), z); }
+      wire.push(new Float32Array(ring));
+      wproj = wire.map(a => new Float32Array(a.length));
     };
 
     const size = () => {
@@ -78,11 +85,11 @@ export default function Swarm() {
       const dpr = Math.min(devicePixelRatio || 1, 2);
       w = lastW; h = lastH; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      build();
-      if (reduce) { for (const p of pts) { p.x = p.hx; p.y = p.hy; p.s = p.hs; p.a = 0; } paint(0); }
+      build(); setRot();
+      for (const p of pts) { tf(p.hx, p.hy, p.hz); p.x = T[0]; p.y = T[1]; p.z = T[2]; }
+      if (reduce) paint(0);
     };
 
-    // ---- gambar ----
     const mark = (x: number, y: number, s: number, a: number, alpha: number, hue: number | null) => {
       ctx.save();
       ctx.translate(x, y); ctx.rotate(a); const k = s / 24; ctx.scale(k, k); ctx.translate(-12, -12);
@@ -91,32 +98,51 @@ export default function Swarm() {
       ctx.fillStyle = hue == null ? '#4755f6' : `hsl(${hue} 95% 62%)`; ctx.fill(top);
       ctx.restore();
     };
+
     const paint = (now: number) => {
       ctx.clearRect(0, 0, w, h);
-      // bingkai kontainer / editor kode, memudar saat memencar
-      const cyc = frames.length ? Math.floor(now / 9000) % 3 : 0, fr = frames[cyc];
-      const calm = 1 - press;
-      if (fr?.box && calm > 0.02) {
-        const ph = (now % 9000) / 9000, fade = Math.min(1, Math.sin(ph * Math.PI) * 2.2) * calm;
-        const [x1, y1, x2, y2] = fr.box;
-        ctx.save(); ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.setLineDash(fr.kind === 'box' ? [5, 5] : []);
-        ctx.beginPath(); if ('roundRect' in ctx) ctx.roundRect(x1, y1, x2 - x1, y2 - y1, 12); else ctx.rect(x1, y1, x2 - x1, y2 - y1); ctx.stroke();
-        ctx.setLineDash([]);
-        if (fr.kind === 'code') { ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x1 + 12 + i * 10, y1 + 11, 2.2, 0, 7); ctx.fill(); } }
-        else { ctx.beginPath(); ctx.moveTo(x1, y1 + 22); ctx.lineTo(x2, y1 + 22); ctx.stroke(); }
-        ctx.restore();
+      const calm = 1 - press * 0.85;
+      // bola: cakram lembut + garis tepi
+      const gr = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.08, cx, cy, R);
+      gr.addColorStop(0, `rgba(255,255,255,${0.3 * calm})`); gr.addColorStop(1, `rgba(255,255,255,${0.04 * calm})`);
+      ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${0.4 * calm})`; ctx.lineWidth = 1.2; ctx.stroke();
+      // kerangka kawat diproyeksikan: belakang redup, depan lebih terang
+      for (let i = 0; i < wire.length; i++) {
+        const a = wire[i], o = wproj[i];
+        for (let j = 0; j < a.length; j += 3) {
+          tf(a[j], a[j + 1], a[j + 2]); const ps = F / (F - T[2]);
+          o[j] = cx + T[0] * ps; o[j + 1] = cy + T[1] * ps; o[j + 2] = T[2];
+        }
       }
-      const hue0 = (now / 12) % 360;
-      for (const p of pts) {
-        if (press > 0.15) for (let i = 0; i < p.tr.length; i += 3) {   // jejak bayangan saat memencar
-          const al = (press * 0.32) * (1 - i / p.tr.length);
-          mark(p.tr[i], p.tr[i + 1], p.s * 0.8, p.tr[i + 2], al, (hue0 + p.f * 120) % 360);
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.beginPath();
+        for (let i = 0; i < wproj.length; i++) {
+          const o = wproj[i];
+          for (let j = 3; j < o.length; j += 3) {
+            const front = o[j + 2] + o[j - 1] > 0;
+            if ((pass === 1) !== front) continue;
+            ctx.moveTo(o[j - 3], o[j - 2]); ctx.lineTo(o[j], o[j + 1]);
+          }
+        }
+        ctx.strokeStyle = `rgba(255,255,255,${(pass ? 0.34 : 0.12) * calm})`; ctx.lineWidth = pass ? 1.1 : 0.8; ctx.stroke();
+      }
+      // logo, urut dari yang terjauh
+      order.sort((a, b) => a.z - b.z);
+      const hue0 = (now / 12) % 360, zr = R * 2.8;
+      for (const p of order) {
+        const ps = F / Math.max(F * 0.2, F - p.z), sx = cx + p.x * ps, sy = cy + p.y * ps;
+        const dn = Math.min(1, Math.max(0, (p.z + R * 1.4) / zr)), sz = p.s * ps * (0.6 + 0.4 * dn);
+        const hue = press > 0.2 ? (hue0 + p.f * 120) % 360 : null;
+        if (press > 0.15) for (let i = 0; i < p.tr.length; i += 4) {      // jejak bayangan saat memencar
+          mark(p.tr[i], p.tr[i + 1], p.tr[i + 3] * 0.8, p.tr[i + 2], press * 0.3 * (1 - i / p.tr.length), hue ?? 0);
         }
         const pulse = 1 + Math.sin(now / 90 * p.k + p.ph) * 0.28 * press;
-        mark(p.x, p.y, p.s * pulse, p.a, 0.9 - 0.1 * press, press > 0.2 ? (hue0 + p.f * 120) % 360 : null);
+        mark(sx, sy, sz * pulse, p.a, 0.3 + 0.62 * dn, hue);
+        if (press > 0.15) { p.tr.unshift(sx, sy, p.a, sz); if (p.tr.length > 24) p.tr.length = 24; } else if (p.tr.length) p.tr.length = 0;
       }
       ctx.globalAlpha = 1;
-      for (let i = rings.length - 1; i >= 0; i--) {                      // gelombang kejut
+      for (let i = rings.length - 1; i >= 0; i--) {                        // gelombang kejut
         const r = rings[i], age = (now - r.t) / 700;
         if (age >= 1) { rings.splice(i, 1); continue; }
         ctx.beginPath(); ctx.arc(r.x, r.y, 10 + age * Math.max(w, h) * 0.7, 0, 7);
@@ -124,59 +150,50 @@ export default function Swarm() {
       }
     };
 
-    // ---- fisika ----
-    let last = 0;
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
       if (!vis || document.hidden) { last = 0; return; }
-      const dt = last ? Math.min(2.2, (now - last) / 16.67) : 1; last = now;
-      const target = down ? 1 : 0;
-      press += (target - press) * (down ? 0.12 : 0.045) * dt;
+      const dtf = last ? Math.min(2.2, (now - last) / 16.67) : 1; last = now;
+      press += ((down ? 1 : 0) - press) * (down ? 0.12 : 0.045) * dtf;
       if (press < 0.002 && !down) press = 0;
-      // formasi bergantian tiap 9 dtk (halus)
-      const cyc = Math.floor(now / 9000) % frames.length, fr = frames[cyc];
-      const k = 0.0105 * (1 - press) + 0.0004;                           // pegas lemah → gerak lambat
-      const damp = down ? 0.992 : 0.9 - press * 0.05;
-      const tt = now / 1000;
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i], sl = fr.slots[i];
-        p.hx = sl.x; p.hy = sl.y; p.hs = sl.s;
-        const drift = fr.kind === 'free' ? 14 : 5;
-        const tx = p.hx + Math.sin(tt * 0.45 * p.k + p.ph) * drift, ty = p.hy + Math.cos(tt * 0.38 * p.k + p.ph * 1.3) * drift;
-        p.vx += (tx - p.x) * k * dt; p.vy += (ty - p.y) * k * dt;
+      yaw += (0.3 + press * 2.4) * (dtf / 60);                              // bola berputar; makin cepat saat ditekan
+      tilt = 0.4 + Math.sin(now / 5200) * 0.06;
+      setRot();
+      const k = 0.0025 + (1 - press) * 0.085, damp = down ? 0.992 : 0.84 + press * 0.1, tt = now / 1000;
+      const pw = { x: m.x - cx, y: m.y - cy };
+      for (const p of pts) {
+        tf(p.hx, p.hy, p.hz);
+        p.vx += (T[0] - p.x) * k * dtf; p.vy += (T[1] - p.y) * k * dtf; p.vz += (T[2] - p.z) * k * dtf;   // tertarik ke posisinya di bola yang berputar
         if (press > 0.01) {
-          const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) + 24, ux = dx / d, uy = dy / d;
-          const A = press * (0.55 + p.f * 0.9);
-          p.vx += (ux * 38 / d * 9 * A + -uy * 0.9 * A + Math.sin(tt * 7 * p.k + p.ph) * 0.65 * A) * dt;   // dorong + pusar + kacau
-          p.vy += (uy * 38 / d * 9 * A + ux * 0.9 * A + Math.cos(tt * 6.3 * p.k + p.ph * 2) * 0.65 * A) * dt;
-          p.va += (Math.sin(tt * 5 + p.ph) * 0.02 + (p.f - 0.5) * 0.015) * press * dt;
+          const dx = p.x - pw.x, dy = p.y - pw.y, dz = p.z, d = Math.hypot(dx, dy, dz) + 30, A = press * (0.55 + p.f * 0.9);
+          const push = (420 / d) * A * 0.6;
+          p.vx += (dx / d * push - p.y / R * 0.9 * A + Math.sin(tt * 7 * p.k + p.ph) * 0.7 * A) * dtf;
+          p.vy += (dy / d * push + p.x / R * 0.9 * A + Math.cos(tt * 6.3 * p.k + p.ph * 2) * 0.7 * A) * dtf;
+          p.vz += (dz / d * push + Math.sin(tt * 5.1 * p.k + p.ph * 3) * 0.8 * A) * dtf;
+          p.va += (Math.sin(tt * 5 + p.ph) * 0.02 + (p.f - 0.5) * 0.015) * press * dtf;
         }
-        const sp = Math.hypot(p.vx, p.vy), cap = 3 + press * 15;
-        if (sp > cap) { p.vx *= cap / sp; p.vy *= cap / sp; }
-        const dm = Math.pow(damp, dt);
-        p.vx *= dm; p.vy *= dm; p.x += p.vx * dt; p.y += p.vy * dt;
-        // pantul lembut di tepi kartu
-        const m2 = 6;
-        if (p.x < m2) { p.x = m2; p.vx = Math.abs(p.vx) * 0.9; } else if (p.x > w - m2) { p.x = w - m2; p.vx = -Math.abs(p.vx) * 0.9; }
-        if (p.y < m2) { p.y = m2; p.vy = Math.abs(p.vy) * 0.9; } else if (p.y > h - m2) { p.y = h - m2; p.vy = -Math.abs(p.vy) * 0.9; }
-        // sudut: lambat menuju miring kecil saat tenang; berputar liar saat ditekan
-        const idleA = fr.kind === 'free' ? Math.sin(tt * 0.5 * p.k + p.ph) * 0.35 : 0;
-        p.va += (idleA - p.a) * 0.004 * (1 - press) * dt;
-        p.va *= Math.pow(down ? 0.995 : 0.93, dt); p.a += p.va * dt;
-        p.s += ((p.hs * (1 + press * (p.f - 0.3) * 0.9)) - p.s) * 0.08 * dt;
-        if (press > 0.15) { p.tr.unshift(p.x, p.y, p.a); if (p.tr.length > 18) p.tr.length = 18; } else if (p.tr.length) p.tr.length = 0;
+        const sp = Math.hypot(p.vx, p.vy, p.vz), cap = 4 + press * 16;
+        if (sp > cap) { const q = cap / sp; p.vx *= q; p.vy *= q; p.vz *= q; }
+        const dm = Math.pow(damp, dtf);
+        p.vx *= dm; p.vy *= dm; p.vz *= dm; p.x += p.vx * dtf; p.y += p.vy * dtf; p.z += p.vz * dtf;
+        const bx = w / 2 - 8, by = h / 2 - 8, bz = R * 1.8;                 // pantul lembut di tepi kartu
+        if (p.x < -bx) { p.x = -bx; p.vx = Math.abs(p.vx) * 0.9; } else if (p.x > bx) { p.x = bx; p.vx = -Math.abs(p.vx) * 0.9; }
+        if (p.y < -by) { p.y = -by; p.vy = Math.abs(p.vy) * 0.9; } else if (p.y > by) { p.y = by; p.vy = -Math.abs(p.vy) * 0.9; }
+        if (p.z < -bz) { p.z = -bz; p.vz = Math.abs(p.vz) * 0.9; } else if (p.z > bz) { p.z = bz; p.vz = -Math.abs(p.vz) * 0.9; }
+        p.va += (0 - p.a) * 0.01 * (1 - press) * dtf; p.va *= Math.pow(down ? 0.995 : 0.92, dtf); p.a += p.va * dtf;
+        p.s += ((p.hs * (1 + press * (p.f - 0.3) * 0.9)) - p.s) * 0.08 * dtf;
       }
       paint(now);
     };
 
-    // ---- input ----
     const pos = (e: PointerEvent) => { const r = host.getBoundingClientRect(); m.x = e.clientX - r.left; m.y = e.clientY - r.top; };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pos(e); down = true; rings.push({ x: m.x, y: m.y, t: performance.now() });
-      for (const p of pts) {                                              // impuls awal: ledakan dari titik tekan
-        const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) + 20, f = Math.min(16, 900 / d) * (0.6 + p.f);
-        p.vx += (dx / d) * f + rand(-3, 3); p.vy += (dy / d) * f + rand(-3, 3); p.va += rand(-0.35, 0.35);
+      const pw = { x: m.x - cx, y: m.y - cy };
+      for (const p of pts) {                                               // impuls awal: ledakan dari titik tekan
+        const dx = p.x - pw.x, dy = p.y - pw.y, dz = p.z, d = Math.hypot(dx, dy, dz) + 20, f = Math.min(18, 1200 / d) * (0.6 + p.f);
+        p.vx += (dx / d) * f + rand(-3, 3); p.vy += (dy / d) * f + rand(-3, 3); p.vz += (dz / d) * f + rand(-5, 5); p.va += rand(-0.35, 0.35);
       }
       try { host.setPointerCapture(e.pointerId); } catch { /* abaikan */ }
       host.classList.add('swarm-on');

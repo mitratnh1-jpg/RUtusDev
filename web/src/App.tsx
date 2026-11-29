@@ -525,6 +525,7 @@ function Articles({ items, loading }: { items: Article[]; loading?: boolean }) {
   const [pos, setPos] = useState(0);
   const list = [PANDUAN_CARD, CARA_CARD, ...items];
   const go = (d: number) => tr.current?.scrollBy({ left: d * (tr.current.clientWidth * 0.8), behavior: 'smooth' });
+  useDragScroll(tr, [loading, items.length]);  // sama seperti Karya: gerak vertikal tetap menggulir halaman, mendatar diseret
   const onScroll = () => { const e = tr.current; if (e) setPos(e.scrollLeft / Math.max(1, e.scrollWidth - e.clientWidth)); };
   return (
     <section className="light" id="articles" data-nav="light">
@@ -545,7 +546,12 @@ function Articles({ items, loading }: { items: Article[]; loading?: boolean }) {
   );
 }
 
-const REVEAL = '.cell,.dcard,.qcard,.stat,.art,.sealcard,.steps li,.acard,.seg,.pkg,.term-row,.chips span,.bgrid>*,.stack-h,.seals-h';
+// Satu efek untuk semua: naik dari bawah + memudar. Daftar ini mencakup kartu, judul/teks pembuka tiap bagian, daftar, tombol, dan footer.
+const REVEAL = [
+  '.rvw', '.cell', '.dcard', '.qcard', '.stat', '.art', '.sealcard', '.steps li', '.acard', '.seg', '.pkg', '.term-row', '.chips span', '.bgrid>*', '.stack-h', '.seals-h',
+  '.wrap:not(.rvw)>.pill', '.wrap:not(.rvw)>h2', '.wrap:not(.rvw)>.lead', '.wrap:not(.rvw)>.row', '.wrap:not(.rvw)>.links',
+  '.cl-grid li', '.technology-cycle', '.runon', '.lh-pick', '.lh-h', '.lh-grid>li', '.lh-trust>li', '.lh-note', '.kat-note', '.lh-dl', '.contact>*', '.foot .wrap>*',
+].join(',');
 // Elemen muncul bergantian (stagger) saat masuk layar; kelas dilepas setelah selesai agar hover tetap normal.
 function useReveal(dep: unknown) {
   useEffect(() => {
@@ -553,28 +559,40 @@ function useReveal(dep: unknown) {
     // PENTING: efek ini jalan ulang saat konten CMS selesai dimuat. Elemen yang sudah diberi kelas `rv` tetapi belum tampil
     // HARUS diamati lagi (observer lama sudah diputus); bila dilewati, elemen itu tertahan transparan selamanya (landing "blank").
     // `data-rvd` menandai elemen yang sudah selesai ditampilkan agar tidak disembunyikan ulang.
-    const els = Array.from(document.querySelectorAll<HTMLElement>(REVEAL)).filter(e => e.dataset.rvd !== '1');
-    const timers: number[] = [];
+    // MutationObserver memindai ulang saat bagian yang dimuat belakangan (formulir kontak, konten CMS) muncul, supaya semuanya memakai efek yang sama.
+    const timers: number[] = [], all = new Set<HTMLElement>();
     const show = (t: HTMLElement) => {
-      t.classList.add('in'); t.dataset.rvd = '1';
+      t.classList.add('in'); t.dataset.rvd = '1'; all.delete(t);
       timers.push(window.setTimeout(() => t.classList.remove('rv', 'in'), 1100 + Number(t.style.getPropertyValue('--i') || 0) * 90));
     };
     const io = new IntersectionObserver(es => {
       es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); show(e.target as HTMLElement); } });
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-    els.forEach(e => {
-      const sib = Array.from(e.parentElement?.children ?? []).filter(x => x.matches(REVEAL));
-      e.style.setProperty('--i', String(Math.min(5, Math.max(0, sib.indexOf(e)))));
-      e.classList.add('rv'); io.observe(e);
+    const scan = () => {
+      for (const e of Array.from(document.querySelectorAll<HTMLElement>(REVEAL))) {
+        if (e.dataset.rvd === '1') continue;
+        if (!all.has(e)) {
+          const sib = Array.from(e.parentElement?.children ?? []).filter(x => x.matches(REVEAL));
+          e.style.setProperty('--i', String(Math.min(5, Math.max(0, sib.indexOf(e)))));
+          all.add(e);
+        }
+        e.classList.add('rv'); io.observe(e);
+      }
+    };
+    scan();
+    let pend = 0, lastScan = 0;
+    const mo = new MutationObserver(() => {
+      if (pend) return;
+      pend = window.setTimeout(() => { pend = 0; lastScan = Date.now(); scan(); }, Math.max(0, 250 - (Date.now() - lastScan)));
     });
+    const root = document.getElementById('root') || document.body;
+    mo.observe(root, { childList: true, subtree: true });
     // Jaring pengaman: hanya untuk elemen yang SUDAH berada di layar tetapi terlewat observer (mis. layout bergeser).
     // Elemen di bawah layar sengaja dibiarkan menunggu, sehingga animasi muncul tetap terlihat saat pengguna menggulir.
     const safety = window.setInterval(() => {
-      const pending = els.filter(e => e.dataset.rvd !== '1');
-      if (!pending.length) { clearInterval(safety); return; }
-      pending.forEach(e => { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.94 && r.bottom > 0) { io.unobserve(e); show(e); } });
+      all.forEach(e => { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.94 && r.bottom > 0 && r.width > 0) { io.unobserve(e); show(e); } });
     }, 1500);
-    return () => { io.disconnect(); clearInterval(safety); timers.forEach(clearTimeout); };
+    return () => { io.disconnect(); mo.disconnect(); clearTimeout(pend); clearInterval(safety); timers.forEach(clearTimeout); };
   }, [dep]);
 }
 

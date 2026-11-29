@@ -1,23 +1,26 @@
-# Perubahan: kartu oranye (Bersama klien) + slider Karya
+# Perubahan landing RUtusDev (gabungan)
 
-File yang berubah (timpa ke proyek, struktur folder sama):
-- web/src/Swarm.tsx (BARU) – kawanan logo RUtusDev di kartu oranye
-- web/src/useDragScroll.ts (BARU) – seret dengan mouse untuk slider
-- web/src/App.tsx – kartu oranye memakai <Swarm/>; Karya punya ref, drag-scroll, dan tombol ← →
-- web/public/styles.css – gaya kartu oranye, slider Karya PC/tablet, tombol geser
+File yang berubah (timpa ke proyek, struktur folder sama; wrangler.jsonc/env tidak disentuh):
+- web/src/Swarm.tsx – kartu oranye: bola dunia berputar + logo RUtusDev
+- web/src/useDragScroll.ts – seret mendatar (mouse, jari, pena) untuk Karya & Artikel
+- web/src/Reveal.tsx – pembungkus efek slide-up kini memakai efek yang sama dengan seluruh halaman
+- web/src/App.tsx – ticker/efek reveal, slider Karya & Artikel, kartu oranye
+- web/public/styles.css – semua gaya terkait
 
-wrangler.jsonc, env, dan header keamanan TIDAK disentuh.
+## Kartu oranye "Bersama klien"
+- Bola dunia kerangka berputar pelan; logo RUtusDev menempel di pita lintang (seperti kotak/kontainer) dan satu cincin orbit, ikut berputar.
+- Ditekan: gelombang kejut, logo terlepas dan memencar 3D tak karuan (berputar, berdenyut, berubah warna, berjejak), bola berputar lebih cepat.
+- Dilepas: logo tertarik kembali ke bola yang masih berputar.
 
-## Kartu oranye
-- Diam: puluhan logo melayang pelan, bergantian membentuk KONTAINER (kisi kotak dalam bingkai putus-putus) dan KODE (baris berindentasi di jendela editor), lalu tersebar bebas.
-- Ditekan (mouse/sentuh/pena): gelombang kejut, logo terlempar, berputar, berdenyut, berubah warna dengan jejak bayangan.
-- Dilepas: logo kembali ke formasi dengan pegas memantul.
-- Sentuh: scroll vertikal halaman tetap jalan. Jeda otomatis di luar layar; statis bila "kurangi gerakan".
+## Hero
+- Ticker merek teknologi rata tengah di tiap slot. Ticker ikut efek masuk dari bawah.
+- Tulisan "Software house & ..." di HP diperkecil (11px; 10px di <= 380px).
 
-## Karya (PC/tablet, lebar >= 861px)
-- Tidak lagi bertumpuk ke bawah: satu baris yang bisa di-slide.
-- Mouse: klik-tahan lalu seret; juga tombol ← →, shift+scroll, dan trackpad. Sentuh memakai gulir bawaan.
-- Klik tautan tidak terpicu tak sengaja setelah menyeret.
+## Efek slide dari bawah diseragamkan
+- Satu efek (naik 48px + memudar, bertahap) untuk kartu, judul/teks pembuka semua bagian, daftar, tombol, kisi klien, Teknologi, Layanan & harga, Kontak, footer.
+- Bagian yang dimuat belakangan (formulir kontak, konten CMS) otomatis ikut lewat MutationObserver.
+- Varian lama (Proses dari kiri, statistik 36px) dibuat sama.
 
-## Smartphone (<= 760px)
-- Tulisan "Software house & jasa pembuatan website Jawa Tengah" di hero diperkecil (13,5px -> 11px; 10px di layar <= 380px), padding dan titik ikut dirampingkan. Perubahan hanya di web/public/styles.css.
+## Karya & Artikel: scroll vertikal tidak lagi tertahan
+- Slider memakai touch-action: pan-y: gerak vertikal selalu menggulir halaman; gerak mendatar diseret lewat JS (mouse, jari, pena) dengan luncuran dan berhenti di kartu terdekat.
+- Snap diubah dari mandatory ke proximity. Tombol ← → tetap ada. Karya di PC/tablet berupa satu baris yang bisa di-slide.
