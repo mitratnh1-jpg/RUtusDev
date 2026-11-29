@@ -1233,3 +1233,26 @@ button:focus-visible, a:focus-visible {
   .ck-img svg{border-radius:16px}
 }
 @media(prefers-reduced-motion:reduce){.ck-sum a{transition:none}}
+
+
+/* Logo teknologi berganti otomatis dan tersinkron antara Hero dan bagian Teknologi. */
+.hero-tech-cycle{display:flex;align-items:center;justify-content:space-between;gap:clamp(12px,2.2vw,30px);width:100%;animation:tech-cycle-in .55s cubic-bezier(.22,1,.36,1) both}
+.tech-cycle-label{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.48);white-space:nowrap}
+.tech-logo{display:inline-flex;align-items:center;gap:10px;min-width:0;color:#f4f5fa}
+.tech-logo img{display:block;width:30px;height:30px;max-width:30px;object-fit:contain;filter:none!important;opacity:1!important}
+.tech-logo b{font:600 14px var(--mono);letter-spacing:-.025em;white-space:nowrap}
+.tech-logo.compact img{width:25px;height:25px;max-width:25px}
+.tech-logo.compact b{font-size:clamp(11px,1.1vw,14px)}
+.technology-cycle{margin-top:30px;padding:24px 0 4px;border-top:1px solid #2e2e34;animation:tech-cycle-in .55s cubic-bezier(.22,1,.36,1) both}
+.technology-cycle-heading{display:flex;align-items:baseline;gap:14px;margin-bottom:18px}
+.technology-cycle-kicker{font:10px var(--mono);letter-spacing:.13em;color:#8585a0}
+.technology-cycle-heading>b{font:400 20px var(--head);color:#fff}
+.technology-logos{display:flex;align-items:center;gap:clamp(20px,4vw,56px);flex-wrap:wrap;min-height:46px}
+.technology-logos .tech-logo img{width:34px;height:34px;max-width:34px}
+.technology-logos .tech-logo b{font-size:14px}
+.technology-dots{display:flex;gap:7px;margin-top:22px}
+.technology-dots span{width:6px;height:6px;border-radius:50%;background:#555565;transition:width .25s,background .25s}
+.technology-dots span.active{width:22px;border-radius:5px;background:#6875ff}
+@keyframes tech-cycle-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:760px){.hero-tech-cycle{display:none}.technology-cycle{margin-top:24px;padding-top:20px}.technology-logos{gap:18px 24px}.technology-logos .tech-logo img{width:27px;height:27px;max-width:27px}.technology-logos .tech-logo b{font-size:12px}.technology-cycle-heading>b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.hero-tech-cycle,.technology-cycle{animation:none}}

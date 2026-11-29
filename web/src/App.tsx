@@ -8,7 +8,7 @@ import Catalog from './Catalog';
 import { onScrollFrame, clamp, reducedMotion } from './scroll';
 import { useContentState } from './useContent';
 import { imgProps } from './media';
-import { PACKAGES, RECURRING, STACK, STEPS } from '../../shared/siteFacts';
+import { PACKAGES, RECURRING, STEPS } from '../../shared/siteFacts';
 import { KATALOG, ICON_SVG } from '../../shared/katalog';
 import { pickService } from './formPick';
 import { PANDUAN_PATH, PANDUAN_TITLE, PANDUAN_DATE, PANDUAN_COVER } from '../../shared/panduanMeta';
@@ -90,35 +90,35 @@ function Nav() {
   );
 }
 
-// Tiap slot berisi satu kategori teknologi; kata di dalamnya bergantian setiap 3 detik.
-const HERO_STACK = [
-  ['Cloudflare', 'Vercel', 'Netlify', 'AWS'],
-  ['Supabase', 'Firebase', 'Appwrite', 'PocketBase'],
-  ['React', 'Vue', 'Svelte', 'Next.js'],
-  ['TypeScript', 'JavaScript', 'Python', 'Go'],
-  ['PostgreSQL', 'MySQL', 'MongoDB', 'SQLite'],
+// Kelompok teknologi yang benar-benar digunakan pada implementasi RUtusDev.
+// Satu indeks aktif dibagikan oleh Hero dan bagian Teknologi agar keduanya selalu sinkron.
+type TechItem = { name: string; slug: string; color: string };
+type TechGroup = { label: string; items: TechItem[] };
+const TECH_GROUPS: TechGroup[] = [
+  { label: 'Frontend', items: [
+    { name: 'React', slug: 'react', color: '61DAFB' },
+    { name: 'Vite', slug: 'vite', color: '646CFF' },
+    { name: 'TypeScript', slug: 'typescript', color: '3178C6' },
+  ] },
+  { label: 'Cloud & Delivery', items: [
+    { name: 'Cloudflare Workers', slug: 'cloudflare', color: 'F38020' },
+    { name: 'Cloudflare R2', slug: 'cloudflare', color: 'F38020' },
+  ] },
+  { label: 'Backend & Database', items: [
+    { name: 'Supabase', slug: 'supabase', color: '3FCF8E' },
+    { name: 'PostgreSQL', slug: 'postgresql', color: '4169E1' },
+  ] },
 ];
-const SLOT_MS = 3000;
-// Kata lama meluncur ke atas lalu hilang, kata baru naik dari bawah. Tiap slot mulai bergeser sedikit agar tidak serempak.
-function StackSlot({ words, offset }: { words: string[]; offset: number }) {
-  const [s, setS] = useState({ cur: 0, prev: -1, n: 0 });
-  useEffect(() => {
-    const tick = () => setS(v => ({ cur: (v.cur + 1) % words.length, prev: v.cur, n: v.n + 1 }));
-    let iv: number | undefined;
-    const t = window.setTimeout(() => { tick(); iv = window.setInterval(tick, SLOT_MS); }, SLOT_MS + offset);
-    return () => { clearTimeout(t); clearInterval(iv); };
-  }, [words.length, offset]);
-  const anim = s.n > 0 && !reducedMotion();
+const TECH_ROTATE_MS = 4200;
+function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean }) {
   return (
-    <span className="slot">
-      {words.map(w => <em key={w} className="slot-size" aria-hidden="true">{w}</em>)}
-      {anim && <em key={'o' + s.n} className="slot-w out" aria-hidden="true">{words[s.prev]}</em>}
-      <em key={'i' + s.n} className={'slot-w' + (anim ? ' in' : '')}>{words[s.cur]}</em>
+    <span className={'tech-logo' + (compact ? ' compact' : '')}>
+      <img src={`https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+      <b>{item.name}</b>
     </span>
   );
 }
-function Hero({ h, clients = [] }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string }; clients?: Client[] }) {
-  const logos = clients.filter(c => c.logo_key && COVER.test(c.logo_key)).slice(0, 5);
+function Hero({ h, techIndex }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string }; techIndex: number }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = root.current!;
@@ -155,9 +155,12 @@ function Hero({ h, clients = [] }: { h: { eyebrow?: string; headline?: string; h
           <div className="row"><a className="btn btn-blue" href="#work">{h.cta_primary || 'Lihat karya'}</a><a className="btn btn-ghost" href="#contact">{h.cta_secondary || 'Jadwalkan konsultasi'}</a></div>
         </div>
       </div>
-      {/* Jejak kepercayaan di dasar hero (tablet & desktop): logo klien bila ada, selain itu teknologi yang dipakai */}
-      <div className="wrap hero-logos" aria-label={logos.length ? 'Klien' : 'Teknologi'}>
-        {logos.length ? logos.map(c => <img key={c.name} {...imgProps(c.logo_key!, '150px', 320)} alt={c.name} loading="lazy" decoding="async" />) : HERO_STACK.map((w, i) => <StackSlot key={w[0]} words={w} offset={i * 450} />)}
+      {/* Penyedia teknologi berganti otomatis; bagian Teknologi memakai indeks yang sama. */}
+      <div className="wrap hero-logos" aria-label={`Teknologi: ${TECH_GROUPS[techIndex].label}`}>
+        <div className="hero-tech-cycle" key={TECH_GROUPS[techIndex].label}>
+          <span className="tech-cycle-label">{TECH_GROUPS[techIndex].label}</span>
+          {TECH_GROUPS[techIndex].items.map(item => <TechLogo key={item.name} item={item} compact />)}
+        </div>
       </div>
       <i className="corners bottom" aria-hidden="true" />
     </section>
@@ -337,7 +340,7 @@ function Process() {
   );
 }
 
-function Technology() {
+function Technology({ techIndex }: { techIndex: number }) {
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard?.writeText('npm create rutusdev@latest'); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
@@ -345,7 +348,18 @@ function Technology() {
       <div className="wrap">
         <p className="pill pill-dark">Teknologi</p>
         <h2><b>Stack modern, standar terbuka.</b><br /><span>Cepat, aman, dan mudah dirawat.</span></h2>
-        <p className="chips">{STACK.map(s => <span key={s}>{s}</span>)}</p>
+        <div className="technology-cycle" key={TECH_GROUPS[techIndex].label} aria-live="polite">
+          <div className="technology-cycle-heading">
+            <span className="technology-cycle-kicker">IMPLEMENTASI AKTIF</span>
+            <b>{TECH_GROUPS[techIndex].label}</b>
+          </div>
+          <div className="technology-logos">
+            {TECH_GROUPS[techIndex].items.map(item => <TechLogo key={item.name} item={item} />)}
+          </div>
+          <div className="technology-dots" aria-label={`Kelompok ${techIndex + 1} dari ${TECH_GROUPS.length}`}>
+            {TECH_GROUPS.map((group, i) => <span key={group.label} className={i === techIndex ? 'active' : ''} />)}
+          </div>
+        </div>
         <div className="row term-row">
           <div className="term"><code><u>$</u> npm create rutusdev@latest</code><button onClick={copy} aria-label="Salin perintah">{copied ? 'Tersalin' : 'Salin'}</button></div>
         </div>
@@ -493,6 +507,12 @@ function ChatLoader({ wa, email, services }: { wa: string; email: string; servic
 
 export default function App() {
   const { c, loading } = useContentState(), s = c?.settings, h = s?.hero ?? {}, ct = s?.contact ?? {};
+  const [techIndex, setTechIndex] = useState(0);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const timer = window.setInterval(() => setTechIndex(i => (i + 1) % TECH_GROUPS.length), TECH_ROTATE_MS);
+    return () => window.clearInterval(timer);
+  }, []);
   useReveal(loading ? 'loading' : c);  // jalan lagi saat skeleton diganti konten asli
   // Tautan dari halaman lain (mis. /#contact): peramban menggulir sebelum React membuat bagian itu, jadi halaman tetap di Hero.
   // Gulir ke target begitu ada, ulangi singkat selagi tata letak bergeser (skeleton → konten), dan berhenti bila pengguna mulai menggulir sendiri.
@@ -516,14 +536,14 @@ export default function App() {
       <Progress />
       <Nav />
       <main id="top">
-        <Hero h={h} clients={c?.clients ?? []} />
+        <Hero h={h} techIndex={techIndex} />
         <Services items={c?.services ?? []} loading={loading} />
         <Work items={c?.projects ?? []} loading={loading} />
         <Trust t={testi} stats={s?.stats} />
         <Ticker stats={s?.stats} />
         <Clients items={c?.clients ?? []} />
         <Process />
-        <Technology />
+        <Technology techIndex={techIndex} />
         <Packages />
         <Articles items={c?.articles ?? []} loading={loading} />
         <Defer wa={wa} email={email} />
