@@ -92,14 +92,14 @@ function Nav() {
 
 // Kelompok teknologi yang benar-benar digunakan pada implementasi RUtusDev.
 // Satu indeks aktif dibagikan oleh Hero dan bagian Teknologi agar keduanya selalu sinkron.
-type TechItem = { name: string; slug: string; color: string };
+type TechItem = { name: string; slug: string; color: string; src?: string };
 type TechGroup = { label: string; items: TechItem[] };
 const TECH_GROUPS: TechGroup[] = [
   { label: 'Cloud & Hosting', items: [
     { name: 'Cloudflare', slug: 'cloudflare', color: 'F38020' },
     { name: 'Vercel', slug: 'vercel', color: 'FFFFFF' },
     { name: 'Netlify', slug: 'netlify', color: '00C7B7' },
-    { name: 'AWS', slug: 'amazonaws', color: 'FF9900' },
+    { name: 'AWS', slug: 'aws', color: 'FF9900', src: '/tech/aws.svg' },
   ] },
   { label: 'Backend & BaaS', items: [
     { name: 'Supabase', slug: 'supabase', color: '3FCF8E' },
@@ -121,15 +121,32 @@ const TECH_GROUPS: TechGroup[] = [
   ] },
 ];
 const TECH_ROTATE_MS = 2500;
+const ALL_TECH: TechItem[] = TECH_GROUPS.flatMap(g => g.items);
 function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean }) {
   return (
     <span className={'tech-logo' + (compact ? ' compact' : '')}>
-      <img src={`https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+      <img src={item.src || `https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading={compact ? 'eager' : 'lazy'} decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
       <b>{item.name}</b>
     </span>
   );
 }
-function Hero({ h, techIndex }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string }; techIndex: number }) {
+// Hero: satu merek per 2,5 detik; merek lama meluncur ke atas, merek berikutnya naik dari bawah. Tanpa label jenis.
+function HeroTech() {
+  const [st, setSt] = useState<{ cur: number; prev: number | null }>({ cur: 0, prev: null });
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const t = window.setInterval(() => setSt(x => ({ cur: (x.cur + 1) % ALL_TECH.length, prev: x.cur })), TECH_ROTATE_MS);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div className="hero-ticker" aria-live="off">
+      {st.prev !== null && <span className="hero-tick out" key={'o' + ALL_TECH[st.prev].name} aria-hidden="true"><TechLogo item={ALL_TECH[st.prev]} compact /></span>}
+      <span className={'hero-tick' + (st.prev !== null ? ' in' : '')} key={'i' + ALL_TECH[st.cur].name}><TechLogo item={ALL_TECH[st.cur]} compact /></span>
+    </div>
+  );
+}
+
+function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string } }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = root.current!;
@@ -166,12 +183,8 @@ function Hero({ h, techIndex }: { h: { eyebrow?: string; headline?: string; head
           <div className="row"><a className="btn btn-blue" href="#work">{h.cta_primary || 'Lihat karya'}</a><a className="btn btn-ghost" href="#contact">{h.cta_secondary || 'Jadwalkan konsultasi'}</a></div>
         </div>
       </div>
-      {/* Penyedia teknologi berganti otomatis; bagian Teknologi memakai indeks yang sama. */}
-      <div className="wrap hero-logos" aria-label={`Teknologi: ${TECH_GROUPS[techIndex].label}`}>
-        <div className="hero-tech-cycle" key={TECH_GROUPS[techIndex].label}>
-          <span className="tech-cycle-label">{TECH_GROUPS[techIndex].label}</span>
-          {TECH_GROUPS[techIndex].items.map(item => <TechLogo key={item.name} item={item} compact />)}
-        </div>
+      <div className="wrap hero-logos" aria-label="Teknologi yang kami gunakan">
+        <HeroTech />
       </div>
       <i className="corners bottom" aria-hidden="true" />
     </section>
@@ -547,7 +560,7 @@ export default function App() {
       <Progress />
       <Nav />
       <main id="top">
-        <Hero h={h} techIndex={techIndex} />
+        <Hero h={h} />
         <Services items={c?.services ?? []} loading={loading} />
         <Work items={c?.projects ?? []} loading={loading} />
         <Trust t={testi} stats={s?.stats} />
