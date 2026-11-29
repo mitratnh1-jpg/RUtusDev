@@ -370,7 +370,7 @@ function Process() {
   );
 }
 
-function Technology({ techIndex }: { techIndex: number }) {
+function Technology() {
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard?.writeText('npm create rutusdev@latest'); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
@@ -378,16 +378,15 @@ function Technology({ techIndex }: { techIndex: number }) {
       <div className="wrap">
         <p className="pill pill-dark">Teknologi</p>
         <h2><b>Stack modern, standar terbuka.</b><br /><span>Cepat, aman, dan mudah dirawat.</span></h2>
-        <div className="technology-cycle" key={TECH_GROUPS[techIndex].label} aria-live="polite">
-          <div className="technology-cycle-heading">
-            <span className="technology-cycle-kicker">IMPLEMENTASI AKTIF</span>
-            <b>{TECH_GROUPS[techIndex].label}</b>
-          </div>
-          <div className="technology-logos">
-            {TECH_GROUPS[techIndex].items.map(item => <TechLogo key={item.name} item={item} />)}
-          </div>
-          <div className="technology-dots" aria-label={`Kelompok ${techIndex + 1} dari ${TECH_GROUPS.length}`}>
-            {TECH_GROUPS.map((group, i) => <span key={group.label} className={i === techIndex ? 'active' : ''} />)}
+        <div className="technology-cycle" aria-live="off">
+          <span className="technology-cycle-kicker">IMPLEMENTASI AKTIF</span>
+          <div className="technology-grid">
+            {TECH_GROUPS.map((g, i) => (
+              <div className="technology-col" key={g.label}>
+                <b className="technology-col-label">{g.label}</b>
+                <TickSlot items={g.items} offset={i * 625} />
+              </div>
+            ))}
           </div>
         </div>
         <div className="row term-row">
@@ -537,12 +536,6 @@ function ChatLoader({ wa, email, services }: { wa: string; email: string; servic
 
 export default function App() {
   const { c, loading } = useContentState(), s = c?.settings, h = s?.hero ?? {}, ct = s?.contact ?? {};
-  const [techIndex, setTechIndex] = useState(0);
-  useEffect(() => {
-    if (reducedMotion()) return;
-    const timer = window.setInterval(() => setTechIndex(i => (i + 1) % TECH_GROUPS.length), TECH_ROTATE_MS);
-    return () => window.clearInterval(timer);
-  }, []);
   useReveal(loading ? 'loading' : c);  // jalan lagi saat skeleton diganti konten asli
   // Tautan dari halaman lain (mis. /#contact): peramban menggulir sebelum React membuat bagian itu, jadi halaman tetap di Hero.
   // Gulir ke target begitu ada, ulangi singkat selagi tata letak bergeser (skeleton → konten), dan berhenti bila pengguna mulai menggulir sendiri.
@@ -573,7 +566,7 @@ export default function App() {
         <Ticker stats={s?.stats} />
         <Clients items={c?.clients ?? []} />
         <Process />
-        <Technology techIndex={techIndex} />
+        <Technology />
         <Packages />
         <Articles items={c?.articles ?? []} loading={loading} />
         <Defer wa={wa} email={email} />
