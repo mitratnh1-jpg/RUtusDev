@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useCaptcha } from '../useCaptcha';
 import { setSession, errMsg } from './api';
 import { Icon } from './icons';
 
@@ -12,20 +13,14 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [mfa, setMfa] = useState<{ token: string; factor: string } | null>(null);
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [help, setHelp] = useState<{ email?: string; whatsapp?: string }>({});
-  const box = useRef<HTMLDivElement>(null), cap = useRef<string>();
+  // Tombol masuk terkunci sampai Turnstile lolos. Tanpa site key, login tetap terkunci (gagal tertutup).
+  const cap = useCaptcha(siteKey, !mfa && tab === 'in');
+  const capNote = !siteKey ? 'Verifikasi keamanan belum dikonfigurasi (TURNSTILE_SITE_KEY).' : cap.blocked ? 'Verifikasi keamanan gagal dimuat. Periksa koneksi atau pemblokir iklan, lalu muat ulang halaman.' : '';
 
   // Kontak bantuan diambil dari Pengaturan → Kontak (data publik yang sama dengan landing page).
   useEffect(() => {
     fetch('/api/public/content').then(r => r.json()).then(d => { const c = d?.settings?.contact; if (c) setHelp({ email: String(c.email || '').trim(), whatsapp: String(c.whatsapp || '').replace(/\D/g, '') }); }).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (!siteKey || mfa || tab !== 'in') return;
-    const t = setInterval(() => {
-      if (window.turnstile && box.current && !cap.current) { cap.current = window.turnstile.render(box.current, { sitekey: siteKey, theme: 'light' }); clearInterval(t); }
-    }, 200);
-    return () => { clearInterval(t); cap.current = undefined; };
-  }, [mfa, tab]);
 
   async function post(url: string, body: unknown) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -34,18 +29,18 @@ export default function Login({ onDone }: { onDone: () => void }) {
 
   async function submitCred(e: FormEvent) {
     e.preventDefault(); setErr('');
-    const captcha = siteKey ? window.turnstile?.getResponse(cap.current) || '' : '';
-    if (siteKey && !captcha) { setErr('Selesaikan verifikasi keamanan dulu.'); return; }
+    const captcha = cap.token;
+    if (!captcha) { setErr('Selesaikan verifikasi keamanan dulu.'); return; }
     setBusy(true);
     try {
       // Login lewat Worker agar percobaan berhasil/gagal tercatat (IP & perangkat).
       const { r, d } = await post('/api/auth/login', { email, password: pw, captcha });
-      if (siteKey) window.turnstile?.reset(cap.current);
-      if (!r.ok) { setErr(r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : r.status === 502 ? 'Layanan autentikasi sedang bermasalah. Coba lagi.' : 'Email atau password salah.'); return; }
+      cap.reset();
+      if (!r.ok) { setErr(d.error === 'captcha' ? 'Verifikasi keamanan gagal atau kedaluwarsa. Ulangi verifikasi.' : r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : r.status === 502 ? 'Layanan autentikasi sedang bermasalah. Coba lagi.' : 'Email atau password salah.'); return; }
       setPw('');
       if (d.mfa_required) { setMfa({ token: d.mfa_token, factor: d.factor_id }); setCode(''); return; }
       setSession(d); onDone();
-    } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    } catch (x) { cap.reset(); setErr(errMsg(x)); } finally { setBusy(false); }
   }
 
   async function submitCode(e: FormEvent) {
@@ -91,8 +86,10 @@ export default function Login({ onDone }: { onDone: () => void }) {
             <label>Kata Sandi
               <span className="fi"><Icon n="lock" /><input type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} placeholder="Masukkan kata sandi" required autoComplete="current-password" disabled={busy} />
                 <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}><Icon n={show ? 'eyeoff' : 'eye'} /></button></span></label>
-            {siteKey && <div className="tb"><div className="tt"><Icon n="shield" />Verifikasi Keamanan</div><div ref={box} /></div>}
-            <button className="gr" disabled={busy}>{busy ? 'Memproses…' : 'Masuk ke Dashboard'}<Icon n="arrow" /></button>
+            <div className="tb"><div className="tt"><Icon n="shield" />Verifikasi Keamanan</div><div ref={cap.box} /></div>
+            {capNote && <div className="al" role="alert"><Icon n="alert" />{capNote}</div>}
+            <button className="gr" disabled={busy || !cap.token}>{busy ? 'Memproses…' : 'Masuk ke Dashboard'}<Icon n="arrow" /></button>
+            {!cap.token && !capNote && <p className="ft" role="status">Selesaikan verifikasi keamanan untuk melanjutkan.</p>}
             <p className="ft">Belum punya akun? Buka tab <b>Daftar</b>.</p>
           </form>
         ) : (

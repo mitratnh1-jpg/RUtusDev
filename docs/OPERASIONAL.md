@@ -71,3 +71,8 @@ Proyek punya `status` (draft/published/archived) dan `published_at` (terbit pert
 - [ ] Uji di HP, cek kuota free tier Workers/Supabase/R2, jadwalkan backup pertama
 
 Rincian penawaran/faktur kini di tabel `proposal_items`/`invoice_items`; tonggak pengerjaan di `projects_delivery` (tugas menunjuk lewat `tasks.milestone_id`). PDF dibuat di server: Admin → Penawaran/Faktur → Unduh PDF (`GET /api/admin/pdf/<proposal|invoice>/<id>`, memakai pdf-lib; jalankan `bun install`/`npm i` sebelum deploy).
+
+## Turnstile pada formulir masuk
+- Tombol masuk/daftar/kirim terkunci sampai Turnstile lolos; tanpa site key, formulir tetap terkunci.
+- Worker menolak login tanpa token. **Keaslian token login diperiksa Supabase**, jadi CAPTCHA di Authentication → Attack Protection WAJIB aktif (secret sama dengan `TURNSTILE_SECRET`). Bila mati, token palsu akan diterima.
+- Lokal: pakai kunci tes Cloudflare, site key `1x00000000000000000000AA`.

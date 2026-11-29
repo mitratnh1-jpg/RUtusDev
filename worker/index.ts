@@ -186,11 +186,14 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
   try { b = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
   const email = clean(b.email, 150).toLowerCase(), password = typeof b.password === 'string' ? b.password.slice(0, 200) : '', captcha = clean(b.captcha, 2048);
   if (!email || !password) return json({ error: 'invalid' }, 422);
+  // Wajib ada token Turnstile; keabsahannya diperiksa Supabase (token sekali pakai, jadi tidak diverifikasi dua kali di sini).
+  if (!captcha) return json({ error: 'captcha' }, 400);
   const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: 'POST',
     headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, ...(captcha ? { gotrue_meta_security: { captcha_token: captcha } } : {}) }) });
-  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
+    body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: captcha } }) });
+  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string }; error_code?: string };
   const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
+  if (d.error_code === 'captcha_failed') { await log(env, req, null, 'login', 'auth', undefined, 'denied', 'captcha ditolak'); return json({ error: 'captcha' }, 400); }
   if (!r.ok || !d.access_token || !uid) {
     await log(env, req, null, 'login', 'auth', undefined, 'failure', email);
     return r.status === 429 ? json({ error: 'rate_limited' }, 429) : json({ error: 'invalid' }, 401);

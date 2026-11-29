@@ -9,7 +9,7 @@ input,select,textarea{width:100%;background:#fff;border:1px solid var(--line2);b
 input[type=checkbox]{accent-color:var(--blue)}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
 button{background:var(--blue);color:#fff;border:1px solid transparent;border-radius:7px;padding:9px 15px;font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,opacity .15s,border-color .15s}
-button:hover{background:var(--blue-h)}button:disabled{opacity:.5;cursor:default}
+button:hover{background:var(--blue-h)}button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,a:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 button.g{background:#fff;color:var(--txt);border-color:var(--line2)}button.g:hover{background:var(--sand)}
 button.d{background:#fff;color:var(--rose);border-color:#f1c4ce}button.d:hover{background:#fff1f2}

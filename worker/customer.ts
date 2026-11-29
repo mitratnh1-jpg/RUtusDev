@@ -167,10 +167,12 @@ async function login(req: Request, env: Env, d: Deps): Promise<Response> {
   const b = await readJson(req, 4000); if (!b) return d.json({ error: 'bad_json' }, 400);
   const email = d.clean(b.email, 150).toLowerCase(), password = typeof b.password === 'string' ? b.password.slice(0, 200) : '', captcha = d.clean(b.captcha, 2048);
   if (!email || !password) return d.json({ error: 'invalid' }, 422);
+  if (!captcha) return d.json({ error: 'captcha' }, 400); // tanpa token Turnstile, kata sandi tidak diteruskan sama sekali
   // Sama seperti login admin: token Turnstile diteruskan ke Supabase (Attack Protection CAPTCHA aktif di sana).
-  const r = await authPublic(env, 'token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password, ...(captcha ? { gotrue_meta_security: { captcha_token: captcha } } : {}) }) });
+  const r = await authPublic(env, 'token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: captcha } }) });
   const x = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; user?: { id?: string }; error_code?: string };
   const uid = x.user?.id && UUID.test(x.user.id) ? x.user.id : null;
+  if (x.error_code === 'captcha_failed') { await d.log(env, req, null, 'customer_login', 'auth', undefined, 'denied', 'captcha ditolak'); return d.json({ error: 'captcha' }, 400); }
   if (!r.ok || !x.access_token || !uid) {
     await d.log(env, req, null, 'customer_login', 'auth', undefined, 'failure', email);
     if (r.status === 429) return d.json({ error: 'rate_limited' }, 429);

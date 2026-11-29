@@ -1,31 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTurnstileKey } from '../turnstile';
 import { post, setToken, errText, ApiError } from './api';
+import { useCaptcha } from '../useCaptcha';
 import { PASSWORD_MIN, PASSWORD_MAX } from '../../../shared/billing';
 import { AuthCard, type AuthMode } from './AuthCard';
 
 // Widget Turnstile per formulir. Server memeriksa "action" (register/recover/resend); login meneruskan token ke Supabase (tanpa action).
 // `active` = panel formulir sedang tampil (kartu Masuk/Daftar memuat dua formulir sekaligus): widget dirender saat pertama aktif,
 // dan token disegarkan tiap panel aktif lagi karena token hanya berlaku sekali / singkat.
-function useCaptcha(action?: string, active = true) {
+function usePortalCaptcha(action?: string, active = true) {
   const { key, state } = useTurnstileKey();
-  const box = useRef<HTMLDivElement>(null), wid = useRef<string>();
-  const [blocked, setBlocked] = useState(false);
-  useEffect(() => {
-    if (state !== 'ready' || !active) return;
-    if (wid.current) { window.turnstile?.reset(wid.current); return; }
-    let tries = 0;
-    const id = setInterval(() => {
-      if (window.turnstile && box.current && !wid.current) {
-        const narrow = box.current.clientWidth > 0 && box.current.clientWidth < 300; // widget normal selebar 300px
-        wid.current = window.turnstile.render(box.current, { sitekey: key, theme: 'light', ...(narrow ? { size: 'compact' } : {}), ...(action ? { action } : {}) });
-        clearInterval(id);
-      } else if (++tries > 75) { clearInterval(id); setBlocked(true); }
-    }, 200);
-    return () => clearInterval(id);
-  }, [key, state, action, active]);
-  return { box, missing: state === 'missing', blocked, token: () => window.turnstile?.getResponse(wid.current) || '', reset: () => window.turnstile?.reset(wid.current) };
+  return { ...useCaptcha(state === 'ready' ? key : '', active, action), missing: state === 'missing' };
 }
+const WAIT = 'Selesaikan verifikasi keamanan untuk melanjutkan.';
 const capNote = (c: { missing: boolean; blocked: boolean }) => c.missing ? 'Verifikasi keamanan belum aktif di situs ini. Silakan hubungi kami lewat email.'
   : c.blocked ? 'Verifikasi keamanan tidak dapat dimuat. Nonaktifkan pemblokir iklan untuk situs ini atau hubungi kami.' : '';
 
@@ -57,11 +44,11 @@ const Head = ({ title, sub }: { title: string; sub: string }) => (
 
 function LoginPane({ go, onAuthed, active }: Nav & { onAuthed: () => void; active: boolean }) {
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false);
-  const cap = useCaptcha(undefined, active);
+  const cap = usePortalCaptcha(undefined, active);
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr(''); setCode('');
-    const captcha = cap.token();
-    if (!cap.missing && !captcha) return setErr('Selesaikan verifikasi keamanan dulu.');
+    const captcha = cap.token;
+    if (!captcha) return setErr(WAIT);
     setBusy(true);
     try { const d = await post<{ access_token: string }>('login', { email, password: pw, captcha }, false); setToken(d.access_token); onAuthed(); }
     catch (e2) { setCode(e2 instanceof ApiError ? e2.code : ''); setErr(errText(e2)); setPw(''); cap.reset(); }
@@ -75,7 +62,8 @@ function LoginPane({ go, onAuthed, active }: Nav & { onAuthed: () => void; activ
         <label>Kata sandi<PasswordInput value={pw} onChange={setPw} autoComplete="current-password" label="Kata sandi" /></label>
         <div className="pa-cap" ref={cap.box} />
         {(err || capNote(cap)) && <p className="pa-err" role="alert">{err || capNote(cap)}</p>}
-        <button className="pa-submit" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
+        <button className="pa-submit" disabled={busy || !cap.token}>{busy ? 'Memproses…' : 'Masuk'}</button>
+        {!cap.token && !capNote(cap) && <p className="pa-links" role="status">{WAIT}</p>}
         {code === 'not_verified' && <p className="pa-links"><A to="/portal/kirim-ulang" go={go}>Kirim ulang email verifikasi</A></p>}
       </form>
       <p className="pa-links"><A to="/portal/lupa" go={go}>Lupa kata sandi?</A></p>
@@ -86,7 +74,7 @@ function LoginPane({ go, onAuthed, active }: Nav & { onAuthed: () => void; activ
 function RegisterPane({ go, active }: Nav & { active: boolean }) {
   const [f, setF] = useState({ name: '', email: '', whatsapp: '', pw: '', pw2: '', terms: false, website: '' });
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
-  const cap = useCaptcha('register', active);
+  const cap = usePortalCaptcha('register', active && !done);
   const set = (k: string, v: unknown) => setF(p => ({ ...p, [k]: v }));
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
@@ -94,7 +82,7 @@ function RegisterPane({ go, active }: Nav & { active: boolean }) {
     if (f.pw.length < PASSWORD_MIN || f.pw.length > PASSWORD_MAX) return setErr(`Kata sandi ${PASSWORD_MIN}–${PASSWORD_MAX} karakter.`);
     if (f.pw !== f.pw2) return setErr('Konfirmasi kata sandi tidak sama.');
     if (!f.terms) return setErr('Setujui ketentuan layanan untuk melanjutkan.');
-    const captcha = cap.token(); if (!captcha) return setErr('Selesaikan verifikasi keamanan dulu.');
+    const captcha = cap.token; if (!captcha) return setErr(WAIT);
     setBusy(true);
     try { await post('register', { name: f.name, email: f.email, whatsapp: f.whatsapp, password: f.pw, terms: true, website: f.website, 'cf-turnstile-response': captcha }, false); setDone(true); }
     catch (e2) { setErr(errText(e2)); cap.reset(); }
@@ -123,7 +111,8 @@ function RegisterPane({ go, active }: Nav & { active: boolean }) {
         <label className="pa-chk"><input type="checkbox" checked={f.terms} onChange={e => set('terms', e.target.checked)} /><span>Saya menyetujui <a href="/layanan/ketentuan" target="_blank" rel="noopener">ketentuan kerja sama</a>.</span></label>
         <div className="pa-cap" ref={cap.box} />
         {(err || capNote(cap)) && <p className="pa-err" role="alert">{err || capNote(cap)}</p>}
-        <button className="pa-submit" disabled={busy || cap.missing}>{busy ? 'Memproses…' : 'Daftar'}</button>
+        <button className="pa-submit" disabled={busy || !cap.token}>{busy ? 'Memproses…' : 'Daftar'}</button>
+        {!cap.token && !capNote(cap) && <p className="pa-links" role="status">{WAIT}</p>}
       </form>
     </div>
   );
@@ -144,11 +133,11 @@ export function AuthScreen({ mode, go, onAuthed }: Nav & { mode: AuthMode; onAut
 // Formulir satu isian (email + Turnstile) untuk "lupa kata sandi" dan "kirim ulang verifikasi".
 function EmailForm({ go, action, title, sub, ok }: Nav & { action: 'recover' | 'resend'; title: string; sub: string; ok: string }) {
   const [email, setEmail] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
-  const cap = useCaptcha(action);
+  const cap = usePortalCaptcha(action, !done);
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
     if (!/^\S+@\S+\.\S+$/.test(email)) return setErr('Isi email yang valid.');
-    const captcha = cap.token(); if (!captcha) return setErr('Selesaikan verifikasi keamanan dulu.');
+    const captcha = cap.token; if (!captcha) return setErr(WAIT);
     setBusy(true);
     try { await post(action, { email, 'cf-turnstile-response': captcha }, false); setDone(true); }
     catch (e2) { setErr(errText(e2)); cap.reset(); }
@@ -159,7 +148,8 @@ function EmailForm({ go, action, title, sub, ok }: Nav & { action: 'recover' | '
       {!done && <form onSubmit={submit} noValidate>
         <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
         <div ref={cap.box} />
-        <button className="btn btn-blue" disabled={busy || cap.missing}>{busy ? 'Memproses…' : 'Kirim'}</button>
+        <button className="btn btn-blue" disabled={busy || !cap.token}>{busy ? 'Memproses…' : 'Kirim'}</button>
+        {!cap.token && !capNote(cap) && <p className="pt-sm" role="status">{WAIT}</p>}
         {(err || capNote(cap)) && <p className="pt-err" role="alert">{err || capNote(cap)}</p>}
       </form>}
       <p className="pt-sm"><A to="/portal/login" go={go}>Kembali ke halaman masuk</A></p>
