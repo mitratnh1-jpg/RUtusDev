@@ -522,7 +522,7 @@ export default function App() {
   const [techIndex, setTechIndex] = useState(0);
   const [heroTechIndex, setHeroTechIndex] = useState(0);
   useEffect(() => {
-    if (reducedMotion()) return;
+    // Rotasi merk tetap berjalan; preferensi reduced-motion hanya menonaktifkan animasi CSS.
     const timer = window.setInterval(() => { setTechIndex(i => (i + 1) % TECH_GROUPS.length); setHeroTechIndex(i => (i + 1) % HERO_TECHS.length); }, TECH_ROTATE_MS);
     return () => window.clearInterval(timer);
   }, []);

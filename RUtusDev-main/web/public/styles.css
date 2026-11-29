@@ -704,7 +704,7 @@ button:focus-visible, a:focus-visible {
   .t1{top:22%;right:9%}.t2{top:31%;right:27%}.t3{top:15%;right:30%}.t4{top:40%;right:15%}
 }
 /* Layar pendek (mis. tablet landscape dengan bilah browser): logo disembunyikan, sisanya tetap utuh */
-@media(min-width:761px) and (max-height:600px){.hero-logos{display:none}.hero{padding-bottom:56px}}
+@media(min-width:761px) and (max-height:600px){.hero{padding-bottom:56px}}
 /* Tablet potret: judul di atas, deskripsi di bawahnya, tetap satu layar */
 @media(min-width:761px) and (max-width:1000px) and (orientation:portrait){
   .hero-in{grid-template-columns:1fr;row-gap:clamp(20px,4svh,40px)}
