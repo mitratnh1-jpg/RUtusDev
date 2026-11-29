@@ -130,20 +130,26 @@ function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean
     </span>
   );
 }
-// Hero: satu merek per 2,5 detik; merek lama meluncur ke atas, merek berikutnya naik dari bawah. Tanpa label jenis.
-function HeroTech() {
+// Hero: empat slot berdampingan (satu per kelompok teknologi), tanpa label jenis. Tiap slot ganti merek tiap 2,5 detik dengan
+// slide ke atas; slot digeser waktunya (0,625 dtk) supaya bergantian satu per satu, bukan serempak.
+function TickSlot({ items, offset }: { items: TechItem[]; offset: number }) {
   const [st, setSt] = useState<{ cur: number; prev: number | null }>({ cur: 0, prev: null });
   useEffect(() => {
     if (reducedMotion()) return;
-    const t = window.setInterval(() => setSt(x => ({ cur: (x.cur + 1) % ALL_TECH.length, prev: x.cur })), TECH_ROTATE_MS);
-    return () => window.clearInterval(t);
-  }, []);
+    let iv = 0;
+    const step = () => setSt(x => ({ cur: (x.cur + 1) % items.length, prev: x.cur }));
+    const t0 = window.setTimeout(() => { step(); iv = window.setInterval(step, TECH_ROTATE_MS); }, TECH_ROTATE_MS + offset);
+    return () => { window.clearTimeout(t0); window.clearInterval(iv); };
+  }, [items.length, offset]);
   return (
-    <div className="hero-ticker" aria-live="off">
-      {st.prev !== null && <span className="hero-tick out" key={'o' + ALL_TECH[st.prev].name} aria-hidden="true"><TechLogo item={ALL_TECH[st.prev]} compact /></span>}
-      <span className={'hero-tick' + (st.prev !== null ? ' in' : '')} key={'i' + ALL_TECH[st.cur].name}><TechLogo item={ALL_TECH[st.cur]} compact /></span>
+    <div className="hero-slot">
+      {st.prev !== null && <span className="hero-tick out" key={'o' + items[st.prev].name} aria-hidden="true"><TechLogo item={items[st.prev]} compact /></span>}
+      <span className={'hero-tick' + (st.prev !== null ? ' in' : '')} key={'i' + items[st.cur].name}><TechLogo item={items[st.cur]} compact /></span>
     </div>
   );
+}
+function HeroTech() {
+  return <div className="hero-ticker" aria-live="off">{TECH_GROUPS.map((g, i) => <TickSlot key={g.label} items={g.items} offset={i * 625} />)}</div>;
 }
 
 function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: string; subheadline?: string; cta_primary?: string; cta_secondary?: string } }) {
