@@ -704,7 +704,7 @@ button:focus-visible, a:focus-visible {
   .t1{top:22%;right:9%}.t2{top:31%;right:27%}.t3{top:15%;right:30%}.t4{top:40%;right:15%}
 }
 /* Layar pendek (mis. tablet landscape dengan bilah browser): logo disembunyikan, sisanya tetap utuh */
-@media(min-width:761px) and (max-height:600px){.hero-logos{display:none}.hero{padding-bottom:56px}}
+@media(min-width:761px) and (max-height:600px){.hero{padding-bottom:56px}}
 /* Tablet potret: judul di atas, deskripsi di bawahnya, tetap satu layar */
 @media(min-width:761px) and (max-width:1000px) and (orientation:portrait){
   .hero-in{grid-template-columns:1fr;row-gap:clamp(20px,4svh,40px)}
@@ -1269,3 +1269,18 @@ button:focus-visible, a:focus-visible {
 @keyframes tick-out{from{transform:none;opacity:1}to{transform:translateY(-100%);opacity:0}}
 @media(prefers-reduced-motion:reduce){.hero-tick.in,.hero-tick.out{animation:none}}
 .hero-logos .hero-tick{opacity:1}
+
+/* Ticker teknologi ikut tampil di layar HP dan layar pendek (sebelumnya disembunyikan) */
+@media(max-width:760px){
+  .hero-logos{display:flex;width:100%;margin-top:28px;position:relative;z-index:2}
+  .hero-ticker{height:48px;width:100%}
+  .hero-ticker .tech-logo.compact img{width:30px;height:30px;max-width:30px}
+  .hero-ticker .tech-logo.compact b{font-size:19px}
+}
+@media(min-width:761px) and (max-height:600px){.hero-logos{display:flex}}
+
+/* Bingkai ticker: batas ruang yang jelas supaya efek geser ke atas terlihat (merek lama keluar lewat tepi atas, baru masuk dari tepi bawah) */
+.hero-ticker{height:64px;width:min(300px,100%);padding:0 20px;box-sizing:border-box;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.04);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 78%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 78%,transparent 100%)}
+.hero-tick{inset:0 20px}
+@media(max-width:760px){.hero-ticker{height:58px;width:min(280px,100%)}}
