@@ -6,7 +6,7 @@ import { katalogPage, katalogRedirect, KATALOG_PATHS } from './katalogPages';
 import { panduanCloud, PANDUAN_PATH } from './panduanCloud';
 import { caraKerja, CARA_PATH } from './caraKerja';
 import { bookingPage, BOOKING_PATH } from './bookingPage';
-import { contactLinks, CONTACT_ICON } from '../shared/siteFacts';
+import { contactLinks, CONTACT_ICON, KATALOG_PDF } from '../shared/siteFacts';
 import { KATALOG, ICON_SVG, promoHint } from '../shared/katalog';
 import { PANDUAN_TITLE, PANDUAN_EXCERPT, PANDUAN_DATE, PANDUAN_COVER } from '../shared/panduanMeta';
 import { CARA_TITLE, CARA_EXCERPT, CARA_DATE, CARA_COVER } from '../shared/caraKerjaMeta';
@@ -77,9 +77,9 @@ ${ICONS}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">${p.ld ? (Array.isArray(p.ld) ? p.ld.map(ld).join('') : ld(p.ld)) : ''}</head><body>
-<header class="nav"><a class="logo" href="/">${MARK}RUtusdev</a><nav class="nav-links">${KATALOG_MENU}<a href="/cara-kerja">Cara kerja</a><a href="/jasa">Per wilayah</a><a href="/#work">Karya</a><a href="/articles">Artikel</a><a href="/#contact">Kontak</a></nav><div class="nav-actions"><a class="btn btn-ghost" href="/articles">Artikel</a><a class="btn btn-blue" href="/#contact">Hubungi kami</a></div></header>
+<header class="nav"><a class="logo" href="/">${MARK}RUtusdev</a><nav class="nav-links">${KATALOG_MENU}<a href="/cara-kerja">Cara kerja</a><a href="/jasa">Per wilayah</a><a href="/#work">Karya</a><a href="/articles">Artikel</a><a href="/#contact">Kontak</a></nav><div class="nav-actions"><a class="btn btn-ghost nav-dl-btn" href="${KATALOG_PDF.url}" target="_blank" rel="noopener">${KATALOG_PDF.label}</a><a class="btn btn-ghost" href="/articles">Artikel</a><a class="btn btn-blue" href="/#contact">Hubungi kami</a></div></header>
 <main class="doc${p.wide ? ' wide' : ''}" data-nav="light"><div class="wrap">${p.body}</div></main>
-<footer class="foot dark" data-nav="dark"><div class="wrap"><a class="logo" href="/">${MARK}RUtusdev</a>${FOOT_CONTACT}<nav class="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a><a href="/booking">Booking konsultasi</a><a href="/portal/login" rel="nofollow">Portal pelanggan</a></nav><div class="foot-bottom"><p>Rancang. Bangun. Luncurkan. · © ${new Date().getFullYear()} RUtusdev</p></div></div></footer>${p.status === 404 ? '' : '<script type="module" src="/chat-embed.js"></script>'}${beacon()}</body></html>`;
+<footer class="foot dark" data-nav="dark"><div class="wrap"><a class="logo" href="/">${MARK}RUtusdev</a>${FOOT_CONTACT}<nav class="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a><a href="${KATALOG_PDF.url}" target="_blank" rel="noopener">${KATALOG_PDF.label} (PDF)</a><a href="/booking">Booking konsultasi</a><a href="/portal/login" rel="nofollow">Portal pelanggan</a></nav><div class="foot-bottom"><p>Rancang. Bangun. Luncurkan. · © ${new Date().getFullYear()} RUtusdev</p></div></div></footer>${p.status === 404 ? '' : '<script type="module" src="/chat-embed.js"></script>'}${beacon()}</body></html>`;
   return new Response(html, { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': p.status === 404 ? 'no-store' : 'public, max-age=0, must-revalidate' } });
 }

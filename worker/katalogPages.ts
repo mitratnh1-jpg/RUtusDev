@@ -1,6 +1,7 @@
 // Halaman "Layanan & harga": /layanan (satu pintu) dan /layanan/:slug (halaman anak per kategori). Data di shared/katalog.ts.
 // Dirender di server (HTML penuh, tanpa JavaScript) seperti halaman /jasa, jadi tidak membutuhkan database dan mudah dibaca crawler.
 // Setiap harga pembuatan tampil sebagai PROMO dan NORMAL berdampingan; tiap halaman punya pemilih kebutuhan dan tabel perbandingan paket.
+import { KATALOG_PDF } from '../shared/siteFacts';
 import { KATALOG, KATALOG_NOTE, KATALOG_CLOSING, PRINSIP, KEAMANAN, KEAMANAN_NOTE, GARANSI, KETENTUAN, PEMBAYARAN, ALUR, ICON_SVG, TIER_LABELS, TIER_HINTS, KEBUTUHAN,
   PROMO_SHORT, SLUG_LAMA, price, normalPrice, hostingOf, needView, type KCat, type KGroup, type KItem } from '../shared/katalog';
 
@@ -117,7 +118,7 @@ export function katalogPage(path: string, origin: string): KatalogPage | null {
     const priced = KATALOG.filter(k => k.kind === 'price');
     const grp = (g: KCat['group']) => KATALOG.filter(k => k.group === g);
     let n = 0;
-    const body = `${crumbs()}<header class="kt-head"><p class="kt-tag">Layanan &amp; harga</p><h1>Layanan Website &amp; Aplikasi</h1><p class="lead">Satu halaman untuk semua pilihan: pembuatan, hosting &amp; cloud, pemeliharaan, serta jaminan keamanan. Harga promo dan harga normal selalu tertulis berdampingan.</p>${cta('<a class="btn btn-line" href="/layanan/ketentuan">Ketentuan kerja sama</a>')}</header>` +
+    const body = `${crumbs()}<header class="kt-head"><p class="kt-tag">Layanan &amp; harga</p><h1>Layanan Website &amp; Aplikasi</h1><p class="lead">Satu halaman untuk semua pilihan: pembuatan, hosting &amp; cloud, pemeliharaan, serta jaminan keamanan. Harga promo dan harga normal selalu tertulis berdampingan.</p>${cta(`<a class="btn btn-line" href="${KATALOG_PDF.url}" target="_blank" rel="noopener">${KATALOG_PDF.label} (PDF)</a><a class="btn btn-line" href="/layanan/ketentuan">Ketentuan kerja sama</a>`)}</header>` +
       picker() +
       `<h2>Cara membaca harga</h2><div class="ck-promo"><div class="on"><b>Promo</b><span>Pelanggan Cloud Lite, Business, atau Advanced dengan komitmen 12 bulan pertama.</span><small>Harga yang tertulis di tabel katalog</small></div><div><b>Normal</b><span>Tanpa komitmen 12 bulan, atau memakai Shared Hemat/Pro.</span><small>2 kali harga promo</small></div></div>` +
       `<h2>Pembuatan website &amp; aplikasi</h2><p class="kt-intro">Biaya sekali bayar untuk membangun. Pilih satu jenis yang paling dekat dengan kebutuhan Anda.</p><ul class="kt-hub">${grp('buat').map(k => hubCard(k, n++)).join('')}</ul>` +

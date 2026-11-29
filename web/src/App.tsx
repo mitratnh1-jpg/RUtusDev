@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { CONTACT, contactLinks, CONTACT_ICON } from '../../shared/siteFacts';
+import { CONTACT, contactLinks, CONTACT_ICON, KATALOG_PDF } from '../../shared/siteFacts';
 import Dots from './Dots';
 import Defer from './Defer';
 import Deck from './Deck';
@@ -151,11 +151,13 @@ function Nav({ c }: { c: Content | null }) {
             </div></div>
           </div>
           {links.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
+          <a className="nav-m-only nav-dl" href={KATALOG_PDF.url} target="_blank" rel="noopener">{KATALOG_PDF.label} (PDF)</a>
           <a className="btn btn-blue nav-m-only nav-m-cta" href="#contact">Hubungi kami</a>
         </>}
       </nav>
       <div className="nav-actions">
         <button type="button" className="nav-search-btn" aria-label="Cari" aria-expanded={sr} onClick={e => { e.stopPropagation(); setDd(false); setSr(v => { if (!v) window.setTimeout(() => dInput.current?.focus(), 40); return !v; }); }}><SearchIcon /></button>
+        <a className="btn btn-ghost nav-dl-btn" href={KATALOG_PDF.url} target="_blank" rel="noopener">{KATALOG_PDF.label}</a>
         <a className="btn btn-ghost" href="/portal">Masuk</a>
         <a className="btn btn-blue nav-contact" href="#contact">Hubungi kami</a>
         <button className="burger" aria-label={open ? 'Tutup menu' : 'Menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><i /><i /><i /></button>
@@ -640,7 +642,7 @@ export default function App() {
           <ul className="foot-contact" aria-label="Kontak">{contactLinks(wa, email).map(c => (
             <li key={c.key}><a href={c.href} {...(c.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CONTACT_ICON[c.key] }} /><span><small>{c.label}</small>{c.text}</span></a></li>))}</ul>
           {/* Satu tautan ke hub /jasa: halaman itu menautkan semua wilayah & layanan (SEO), landing tetap bersih */}
-          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a></nav>
+          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a><a href={KATALOG_PDF.url} target="_blank" rel="noopener">{KATALOG_PDF.label} (PDF)</a></nav>
           <div className="foot-bottom">
             <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
           <div className="credit" aria-label="Developed by @hndx07">

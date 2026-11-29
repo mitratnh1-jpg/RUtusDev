@@ -1447,3 +1447,35 @@ button:focus-visible, a:focus-visible {
   .hero-logos{margin-top:22px;padding-top:0;border-top:0}
   .hero-slot{height:56px}
 }
+
+/* ===== Hero smartphone ala Docker: blok teks lega di tengah, merk satu baris di dasar, sudut bawah membulat besar ===== */
+@media(max-width:760px){
+  .hero{min-height:82svh;padding:96px 0 30px;justify-content:flex-start;border-radius:0 0 36px 36px}
+  .hero-in{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;padding:18px 0 28px}
+  .hero .badge{align-self:flex-start;align-items:center;max-width:100%;font:500 13.5px/1.4 var(--sans,Inter,system-ui,sans-serif);letter-spacing:0;text-transform:none;color:#e6e6ec;padding:10px 14px;border:1px solid #3a3a43;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:26px}.hero .badge .dot{margin-top:0;width:7px;height:7px}
+  .hero h1{font-size:clamp(30px,9vw,38px);line-height:1.08;letter-spacing:-.03em;max-width:none}
+  .hero-side{margin-top:22px}
+  .hero .lead{font-size:16.5px;line-height:1.55;max-width:none;opacity:.8}
+  .hero-logos{margin-top:auto;padding-top:0;border-top:0}
+  .hero-ticker{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .hero-slot{height:58px}
+  .hero-tick{justify-content:center}
+  .hero-ticker .tech-logo.compact{flex-direction:column;gap:5px;justify-content:center;text-align:center}
+  .hero-ticker .tech-logo.compact img{width:24px;height:24px;max-width:24px}
+  .hero-ticker .tech-logo.compact b{font-size:11px;letter-spacing:0;font-weight:500}
+}
+/* PC & tablet: nama merk lebih kecil */
+@media(min-width:761px){
+  .hero-ticker .tech-logo.compact{gap:10px}
+  .hero-ticker .tech-logo.compact img{width:24px;height:24px;max-width:24px}
+  .hero-ticker .tech-logo.compact b{font-size:clamp(12px,1vw,14px);letter-spacing:-.005em;font-weight:500}
+  .hero-slot{height:46px}
+}
+
+/* Tombol unduh katalog (navbar, footer, bagian Layanan & harga) */
+.nav-dl-btn{white-space:nowrap}
+@media(max-width:1180px){.nav-actions .nav-dl-btn{display:none}}
+.nav-dl{font-weight:600}
+.lh-dl{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin-top:26px}
+.lh-dl span{color:var(--dim);font-size:14.5px;max-width:46ch}
+@media(max-width:560px){.lh-dl .btn{width:100%;justify-content:center}}

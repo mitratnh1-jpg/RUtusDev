@@ -55,3 +55,6 @@ export const CONTACT_ICON: Record<ContactLink['key'], string> = {
   instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.4" cy="6.6" r=".6"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
 };
+
+// Katalog layanan (PDF) di Google Drive: satu sumber untuk tombol unduh di navbar, footer, dan bagian Layanan & harga.
+export const KATALOG_PDF = { url: 'https://drive.google.com/uc?export=download&id=1AAlLoUxz3rC0W5zozvqkZADHSye7_dgS', label: 'Unduh katalog' };

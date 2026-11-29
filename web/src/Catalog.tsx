@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Reveal from './Reveal';
 import { KATALOG, KATALOG_NOTE, ICON_SVG, KEBUTUHAN, PROMO_SHORT, needView, type KCat } from '../../shared/katalog';
 import { pickService } from './formPick';
+import { KATALOG_PDF } from '../../shared/siteFacts';
 
 // Satu pintu "Layanan & harga" (menggantikan carousel Katalog + tab Paket Mulai/Studio/Custom).
 // Urutan: (1) pemilih "usaha saya butuh apa?", (2) pembuatan, (3) setelah live, (4) jaminan & ketentuan (bukan harga, dipisah dari kartu harga).
@@ -101,6 +102,7 @@ export default function Catalog() {
         ))}</ul>
 
         <p className="small kat-note">{KATALOG_NOTE}</p>
+        <p className="lh-dl"><a className="btn btn-blue" href={KATALOG_PDF.url} target="_blank" rel="noopener">{KATALOG_PDF.label} (PDF)</a><span>Katalog lengkap layanan dan harga, bisa dibaca offline atau dibagikan.</span></p>
         <p className="links"><a href="/layanan">Lihat semua layanan &amp; tabel perbandingan <i>→</i></a><a href="/cara-kerja">Cara kerja &amp; alur biaya <i>→</i></a><a href="#contact">Minta penawaran <i>→</i></a></p>
       </div>
     </section>
