@@ -15,3 +15,7 @@ Jarak vertikal dirapatkan, tinggi hero mengikuti isi, judul 26–32px, garis pem
 ## Perlu dicek bisnis
 - Promo/normal hanya untuk biaya pembuatan; hosting, pemeliharaan, layanan tambahan dianggap tarif tetap.
 - Teks pemasaran (deskripsi SEO, deskripsi paket) masih ditulis manual; migration SQL plans tidak diubah.
+
+
+## Urutan bagian landing (revisi)
+Hero → Mengapa RUtusdev → Karya → Layanan & harga → Kepercayaan → Proses → Teknologi → Artikel → Kontak. Akses cepat ke harga tetap lewat menu "Layanan & harga" di navbar.

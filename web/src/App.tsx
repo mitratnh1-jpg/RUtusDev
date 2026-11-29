@@ -623,9 +623,9 @@ export default function App() {
       <Nav c={c} />
       <main id="top">
         <Hero h={h} />
-        <Catalog />
         <Services items={c?.services ?? []} loading={loading} />
         <Work items={c?.projects ?? []} loading={loading} />
+        <Catalog />
         <Trust t={testi} stats={s?.stats} />
         <Ticker stats={s?.stats} />
         <Clients items={c?.clients ?? []} />
