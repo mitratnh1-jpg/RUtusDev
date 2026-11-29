@@ -12,6 +12,7 @@ import { PACKAGES, RECURRING, STACK, STEPS } from '../../shared/siteFacts';
 import { KATALOG, ICON_SVG } from '../../shared/katalog';
 import { pickService } from './formPick';
 import { PANDUAN_PATH, PANDUAN_TITLE, PANDUAN_DATE, PANDUAN_COVER } from '../../shared/panduanMeta';
+import { CARA_PATH, CARA_TITLE, CARA_DATE, CARA_COVER } from '../../shared/caraKerjaMeta';
 import type { Article, Client, Project, Service, Stats, Testimonial } from './types';
 
 const COVER = /^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
@@ -19,6 +20,7 @@ const SLUG = /^[a-z0-9-]+$/;
 const httpUrl = (u?: string) => (u && /^https?:\/\//.test(u) ? u : '');
 // Artikel panduan statis (bukan dari CMS): selalu jadi kartu pertama di bagian Artikel.
 const PANDUAN_CARD: Article = { title: PANDUAN_TITLE, href: PANDUAN_PATH, created_at: PANDUAN_DATE, cover_src: PANDUAN_COVER };
+const CARA_CARD: Article = { title: CARA_TITLE, href: CARA_PATH, created_at: CARA_DATE, cover_src: CARA_COVER };
 const tanggal = (s?: string) => (s ? new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase() : '');
 const inisial = (s: string) => (s.trim()[0] || 'R').toUpperCase();
 
@@ -407,7 +409,7 @@ function ArticleCard({ a, i }: { a: Article; i: number }) {
 function Articles({ items, loading }: { items: Article[]; loading?: boolean }) {
   const tr = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(0);
-  const list = [PANDUAN_CARD, ...items];
+  const list = [PANDUAN_CARD, CARA_CARD, ...items];
   const go = (d: number) => tr.current?.scrollBy({ left: d * (tr.current.clientWidth * 0.8), behavior: 'smooth' });
   const onScroll = () => { const e = tr.current; if (e) setPos(e.scrollLeft / Math.max(1, e.scrollWidth - e.clientWidth)); };
   return (

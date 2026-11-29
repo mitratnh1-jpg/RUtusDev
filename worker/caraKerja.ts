@@ -5,7 +5,8 @@
 import { PEMBAYARAN } from '../shared/katalog';
 import { INFOGRAFIS } from './caraKerjaSvg';
 
-export const CARA_PATH = '/cara-kerja';
+import { CARA_PATH } from '../shared/caraKerjaMeta';
+export { CARA_PATH };
 const TITLE = 'Cara Kerja & Sistem Layanan RUtusdev — Alur, Paket, Biaya | RUtusdev';
 const DESC = 'Pahami cara kerja RUtusdev: alur pemesanan 6 langkah, pilihan hosting sesuai kebutuhan, struktur biaya yang terpisah rapi, pembayaran bertahap 50/30/20, serta jaminan data dan garansi 30 hari.';
 const H1 = 'Cara kerja & sistem layanan RUtusdev';

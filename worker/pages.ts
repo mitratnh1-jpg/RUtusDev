@@ -9,6 +9,7 @@ import { bookingPage, BOOKING_PATH } from './bookingPage';
 import { contactLinks, CONTACT_ICON } from '../shared/siteFacts';
 import { KATALOG, ICON_SVG } from '../shared/katalog';
 import { PANDUAN_TITLE, PANDUAN_EXCERPT, PANDUAN_DATE, PANDUAN_COVER } from '../shared/panduanMeta';
+import { CARA_TITLE, CARA_EXCERPT, CARA_DATE, CARA_COVER } from '../shared/caraKerjaMeta';
 
 const MEDIA_KEY = /^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 const SLUG = /^[a-z0-9-]{1,100}$/;
@@ -135,9 +136,11 @@ export async function pages(req: Request, env: Env, path: string): Promise<Respo
     if (pg > 1 && !a.length) return notFound(origin);
     // Artikel panduan (statis, tidak ada di database) selalu di paling atas halaman pertama, dengan sampul infografis.
     const panduanItem = `<a class="item item-cover" href="${PANDUAN_PATH}"><img src="${PANDUAN_COVER}-836.webp" width="836" height="470" alt="${esc(PANDUAN_TITLE)}" loading="lazy" decoding="async"><span><small>${PANDUAN_DATE} · Panduan</small><h2>${esc(PANDUAN_TITLE)}</h2><p>${esc(PANDUAN_EXCERPT)}</p></span></a>`;
+    // Halaman statis /cara-kerja juga dimunculkan sebagai artikel (tepat di bawah panduan cloud).
+    const caraItem = `<a class="item item-cover" href="${CARA_PATH}"><img src="${CARA_COVER}-836.webp" width="836" height="470" alt="${esc(CARA_TITLE)}" loading="lazy" decoding="async"><span><small>${CARA_DATE} · Panduan</small><h2>${esc(CARA_TITLE)}</h2><p>${esc(CARA_EXCERPT)}</p></span></a>`;
     const pager = pg > 1 || more ? `<nav class="pager" aria-label="Halaman artikel">${pg > 1 ? `<a rel="prev" href="${pg === 2 ? '/articles' : '/articles?page=' + (pg - 1)}">← Lebih baru</a>` : '<span></span>'}<small>Halaman ${pg}</small>${more ? `<a rel="next" href="/articles?page=${pg + 1}">Lebih lama →</a>` : '<span></span>'}</nav>` : '';
     return layout(origin, { title: pg > 1 ? `Artikel (halaman ${pg}) — RUtusdev` : 'Artikel — RUtusdev', desc: 'Catatan tentang pengembangan website, web application, dan solusi digital.', path: pg > 1 ? `/articles?page=${pg}` : path,
-      body: `<h1>Artikel</h1><div class="list">${pg === 1 ? panduanItem : ''}${a.length ? a.filter((x: any) => SLUG.test(x.slug || '')).map((x: any) =>
+      body: `<h1>Artikel</h1><div class="list">${pg === 1 ? panduanItem + caraItem : ''}${a.length ? a.filter((x: any) => SLUG.test(x.slug || '')).map((x: any) =>
         `<a class="item" href="/articles/${x.slug}"><small>${esc((x.created_at || '').slice(0, 10))}</small><h2>${esc(x.title)}</h2><p>${esc(x.excerpt)}</p></a>`).join('') : pg === 1 ? '' : '<p>Belum ada artikel.</p>'}</div>${pager}` });
   }
 
