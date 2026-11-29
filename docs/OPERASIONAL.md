@@ -36,11 +36,14 @@ Keduanya boleh aktif bersamaan. Uji: kirim form di situs, cek inbox dan tab Pros
 - Login admin langsung ke Supabase Auth, jadi Worker tidak bisa membatasinya. Perlindungannya: di Supabase → Authentication → **Attack Protection** aktifkan **CAPTCHA (Turnstile)** dengan secret yang sama
   (halaman login sudah mengirim token), dan cek **Rate Limits** bawaan Auth. Matikan **Allow new users to sign up**.
 
-## Sesi login admin (maksimal 7 hari)
-- Token akses tetap singkat (±1 jam, default Supabase). Panel memperpanjangnya diam-diam lewat `POST /api/auth/refresh` (refresh token berotasi, peran admin dicek ulang tiap kali). Refresh token disimpan di `localStorage`; klien menolak perpanjangan setelah 7 hari sejak login.
-- Sesi MFA tetap aal2 saat diperpanjang. "Keluar semua perangkat" (tab Keamanan) mencabut semua sesi; "Keluar" menghapus token di perangkat itu.
-- Disarankan juga di Supabase → Authentication → Sessions: **Time-box user sessions = 7 hari** (paket Pro) agar batas 7 hari ditegakkan server. Jangan menaikkan *JWT expiry* ke 1 minggu: token akses yang bocor tidak bisa dicabut sebelum habis.
+## Sesi login admin (maksimal 2 hari)
+- Token akses tetap singkat (±1 jam, default Supabase) dan hanya ada di `sessionStorage`. Panel memperpanjangnya diam-diam lewat `POST /api/auth/refresh` (refresh token berotasi, peran admin dicek ulang tiap kali).
+- **Refresh token tidak ada di JavaScript.** Worker menyimpannya di cookie `rt` dengan atribut `HttpOnly; Secure; SameSite=Strict; Path=/api`, sehingga tidak bisa dibaca skrip (mis. bila suatu saat terjadi XSS). Isi cookie memuat waktu login; Worker menolak perpanjangan dan menghapus cookie setelah `ADMIN_SESSION_DAYS` (default **2 hari**, `shared/session.ts`) sejak login. Rotasi token tidak memperpanjang batas itu.
+- `localStorage` hanya menyimpan petunjuk waktu login (`ses_t0`, bukan rahasia). Sisa kunci lama `rt`/`rt_t0` dibersihkan otomatis; admin yang masih memakai sesi versi lama cukup login ulang sekali.
+- Sesi MFA tetap aal2 saat diperpanjang. "Keluar" memanggil `POST /api/auth/logout` (hapus cookie + cabut sesi perangkat itu); "Keluar semua perangkat" (tab Keamanan) mencabut semua sesi dan juga menghapus cookie.
+- Disarankan juga di Supabase → Authentication → Sessions: **Time-box user sessions = 2 hari** (paket Pro) agar batas ditegakkan juga oleh Supabase. Jangan menaikkan *JWT expiry* ke 1 minggu: token akses yang bocor tidak bisa dicabut sebelum habis.
 - Batas percobaan login (5/menit/IP, `RATE_LIMITER`) tidak berubah.
+- `/.well-known/security.txt` disajikan Worker (RFC 9116, kontak halo@rutusdev.com). Perbarui tanggal `Expires` di `worker/index.ts` paling lambat setahun sekali.
 
 ## Analytics
 Cloudflare Web Analytics (tanpa cookie): Cloudflare → Analytics & Logs → Web Analytics → tambah situs → salin token (32 karakter hex) ke

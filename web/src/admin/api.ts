@@ -1,4 +1,5 @@
 // Klien API admin. Token disimpan di sessionStorage (kunci 't', dibaca juga oleh halaman cetak) dan hanya hidup selama tab terbuka.
+import { ADMIN_SESSION_DAYS } from '../../../shared/session';
 declare global {
   interface Window {
     CFG: { TURNSTILE_SITE_KEY: string };
@@ -9,16 +10,23 @@ declare global {
 let token = sessionStorage.getItem('t') || '';
 let onExpire: () => void = () => {};
 export const getToken = () => token;
-// Sesi: token akses (±1 jam) di sessionStorage; refresh token + waktu login di localStorage agar tetap masuk setelah tab/browser ditutup, maksimal 7 hari sejak login.
-const RT = 'rt', T0 = 'rt_t0', MAX_SESSION = 7 * 864e5;
-const refreshOk = () => { try { const t0 = Number(localStorage.getItem(T0)); return !!localStorage.getItem(RT) && t0 > 0 && Date.now() - t0 < MAX_SESSION; } catch { return false; } };
-export const hasSession = () => !!token || refreshOk();
-const dropRefresh = () => { try { localStorage.removeItem(RT); localStorage.removeItem(T0); } catch { /* penyimpanan diblokir */ } };
-export const setToken = (t: string) => { token = t; if (t) sessionStorage.setItem('t', t); else { sessionStorage.removeItem('t'); dropRefresh(); } };
-// Dipakai saat login/MFA: simpan token akses + refresh token. fresh = login baru (memulai jam 7 hari); false = penggantian sesi di tengah jalan (mis. setelah aktivasi MFA).
-export const setSession = (d: { access_token: string; refresh_token?: string | null }, fresh = true) => {
+// Sesi: token akses (±1 jam) di sessionStorage. Refresh token TIDAK ada di JavaScript: Worker menyimpannya di cookie HttpOnly + Secure +
+// SameSite=Strict (tidak terbaca skrip, jadi tidak bisa dicuri lewat XSS). Di localStorage hanya ada petunjuk waktu login (bukan rahasia)
+// agar panel tahu perlu mencoba perpanjang sesi; masa sesi mutlak ADMIN_SESSION_DAYS (shared/session.ts) ditegakkan oleh Worker.
+const T0 = 'ses_t0', MAX_SESSION = ADMIN_SESSION_DAYS * 864e5;
+const hintOk = () => { try { const t0 = Number(localStorage.getItem(T0)); return t0 > 0 && Date.now() - t0 < MAX_SESSION; } catch { return false; } };
+export const hasSession = () => !!token || hintOk();
+const dropHint = () => { try { localStorage.removeItem(T0); localStorage.removeItem('rt'); localStorage.removeItem('rt_t0'); /* sisa versi lama */ } catch { /* penyimpanan diblokir */ } };
+export const setToken = (t: string) => { token = t; if (t) sessionStorage.setItem('t', t); else { sessionStorage.removeItem('t'); dropHint(); } };
+// Keluar: bersihkan sesi lokal lalu minta Worker menghapus cookie refresh dan mencabut sesi di server.
+export const signOut = () => {
+  const t = token; setToken('');
+  fetch('/api/auth/logout', { method: 'POST', headers: t ? { Authorization: 'Bearer ' + t } : {} }).catch(() => { /* cookie tetap kedaluwarsa sendiri */ });
+};
+// Dipakai saat login/MFA: simpan token akses. fresh = login baru (memulai hitungan masa sesi); false = penggantian sesi di tengah jalan (mis. setelah aktivasi MFA).
+export const setSession = (d: { access_token: string }, fresh = true) => {
   token = d.access_token; sessionStorage.setItem('t', d.access_token);
-  try { if (d.refresh_token) { localStorage.setItem(RT, d.refresh_token); if (fresh || !localStorage.getItem(T0)) localStorage.setItem(T0, String(Date.now())); } } catch { /* penyimpanan diblokir */ }
+  try { localStorage.removeItem('rt'); /* sisa versi lama: refresh token tidak lagi disimpan di browser */ if (fresh || !localStorage.getItem(T0)) localStorage.setItem(T0, String(Date.now())); } catch { /* penyimpanan diblokir */ }
 };
 export const setOnExpire = (f: () => void) => { onExpire = f; };
 
@@ -26,15 +34,15 @@ export const setOnExpire = (f: () => void) => { onExpire = f; };
 let pending: Promise<boolean> | null = null;
 function refresh(): Promise<boolean> {
   if (pending) return pending;
-  if (!refreshOk()) { dropRefresh(); return Promise.resolve(false); }
+  if (!hintOk()) { dropHint(); return Promise.resolve(false); }
   pending = (async () => {
     try {
-      const r = await fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: localStorage.getItem(RT) }) });
-      if (r.status === 401 || r.status === 403) { dropRefresh(); return false; }
-      if (!r.ok) return false; // gangguan sementara: refresh token dipertahankan
-      const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string | null };
+      const r = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }); // refresh token ikut otomatis lewat cookie HttpOnly
+      if (r.status === 401 || r.status === 403) { dropHint(); return false; }
+      if (!r.ok) return false; // gangguan sementara: sesi dipertahankan
+      const d = (await r.json().catch(() => ({}))) as { access_token?: string };
       if (!d.access_token) return false;
-      setSession({ access_token: d.access_token, refresh_token: d.refresh_token }, false);
+      setSession({ access_token: d.access_token }, false);
       return true;
     } catch { return false; } finally { pending = null; }
   })();

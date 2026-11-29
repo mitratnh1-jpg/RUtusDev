@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, getToken, hasSession, setToken, setOnExpire, errMsg } from './api';
+import { api, getToken, hasSession, signOut, setOnExpire, errMsg } from './api';
 import { T, GRP, L } from './meta';
 import Login from './Login';
 import Crud from './Crud';
@@ -15,7 +15,7 @@ export default function App() {
   const [authed, setAuthed] = useState(hasSession());
   const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false);
 
-  const logout = useCallback(() => { setToken(''); setMe(null); setAuthed(false); }, []);
+  const logout = useCallback(() => { signOut(); setMe(null); setAuthed(false); }, []);
   useEffect(() => { setOnExpire(() => { setMe(null); setAuthed(false); }); }, []);
 
   const load = useCallback(async () => {

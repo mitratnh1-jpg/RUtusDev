@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_DAYS } from '../shared/session';
 import { pages } from './pages';
 import { SERVICE_LABELS, SERVICE_VALUES } from '../shared/formOptions';
 import { buildPdf } from './pdf';
@@ -101,6 +102,23 @@ const SERVICES = SERVICE_VALUES;
 const json = (d: unknown, s = 200, h: Record<string,string> = {}) =>
   new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...h } });
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// ---------- Cookie refresh token admin ----------
+// Refresh token TIDAK pernah dikirim ke JavaScript: disimpan di cookie HttpOnly + Secure + SameSite=Strict (Path=/api).
+// Nilai cookie "<waktu login ms>.<refresh token>"; masa sesi mutlak ADMIN_SESSION_DAYS sejak login (rotasi token tidak memperpanjangnya).
+const RT_COOKIE = 'rt', SESSION_MAX_MS = ADMIN_SESSION_DAYS * 864e5;
+const COOKIE_ATTR = 'Path=/api; HttpOnly; Secure; SameSite=Strict';
+const readRt = (req: Request): { t0: number; token: string } | null => {
+  const c = (req.headers.get('Cookie') || '').split(/;\s*/).find(x => x.startsWith(RT_COOKIE + '='));
+  const m = /^(\d{10,14})\.([A-Za-z0-9_-]{6,400})$/.exec(c ? c.slice(RT_COOKIE.length + 1) : '');
+  return m ? { t0: Number(m[1]), token: m[2] } : null;
+};
+const liveT0 = (req: Request): number => { const c = readRt(req); return c && Date.now() - c.t0 < SESSION_MAX_MS ? c.t0 : Date.now(); };
+const setRt = (token: string, t0: number) => `${RT_COOKIE}=${t0}.${token}; Max-Age=${Math.max(0, Math.floor((t0 + SESSION_MAX_MS - Date.now()) / 1000))}; ${COOKIE_ATTR}`;
+const CLEAR_RT = `${RT_COOKIE}=; Max-Age=0; ${COOKIE_ATTR}`;
+const sessionJson = (d: { access_token: string; refresh_token?: string | null; expires_in: number }, t0: number) =>
+  json({ access_token: d.access_token, expires_in: d.expires_in }, 200, d.refresh_token ? { 'Set-Cookie': setRt(d.refresh_token, t0) } : {});
+
 
 // Kunci JWT lama (eyJ…) dikirim sebagai apikey + Bearer; kunci format baru (sb_secret_… / sb_publishable_…) hanya lewat header apikey.
 const keyHdr = (k: string): Record<string, string> => (k.startsWith('eyJ') ? { apikey: k, Authorization: `Bearer ${k}` } : { apikey: k });
@@ -211,7 +229,7 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
   if (fs === null) return json({ error: 'auth' }, 502);
   if (fs.length) return json({ mfa_required: true, factor_id: fs[0], mfa_token: d.access_token });
   await log(env, req, uid, 'login', 'auth', undefined, 'success', `role=${p[0].role}`);
-  return json({ access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600 });
+  return sessionJson({ access_token: d.access_token, refresh_token: d.refresh_token, expires_in: d.expires_in ?? 3600 }, Date.now());
 }
 
 const authApi = (env: Env, path: string, token: string, init: RequestInit = {}) =>
@@ -249,7 +267,7 @@ async function adminMfa(req: Request, env: Env): Promise<Response> {
   const p = (await sb(env, `admin_profiles?user_id=eq.${res.uid}&select=role`).then(x => x.json())) as { role: string }[];
   if (!Array.isArray(p) || !p[0] || !PERM[p[0].role]) { await log(env, req, res.uid, 'mfa', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401); }
   await log(env, req, res.uid, 'login', 'auth', undefined, 'success', `role=${p[0].role} mfa`);
-  return json({ access_token: res.access_token, refresh_token: res.refresh_token, expires_in: res.expires_in });
+  return sessionJson(res, Date.now());
 }
 
 function pick(cfg: Cfg, body: Record<string, unknown>) {
@@ -332,7 +350,7 @@ async function security(req: Request, env: Env, me: Me, what?: string, sub?: str
       const res = await mfaVerify(env, me.token, factor, code);
       if (!res) { await log(env, req, me.id, 'mfa', 'auth', undefined, 'failure', 'kode MFA salah saat pengaktifan'); return json({ error: 'invalid' }, 401); }
       await log(env, req, me.id, 'mfa_enable', 'auth');
-      return json({ access_token: res.access_token, refresh_token: res.refresh_token, expires_in: res.expires_in });
+      return sessionJson(res, liveT0(req)); // aktivasi MFA di tengah sesi: waktu login awal dipertahankan
     }
     if (req.method === 'DELETE' && sub && UUID.test(sub)) {
       if (env.REQUIRE_MFA === '1') return json({ error: 'forbidden', detail: 'MFA diwajibkan (REQUIRE_MFA=1). Ubah dulu pengaturan itu bila memang ingin menonaktifkan.' }, 403);
@@ -347,7 +365,7 @@ async function security(req: Request, env: Env, me: Me, what?: string, sub?: str
     // Cabut semua refresh token akun ini di Supabase (semua perangkat, termasuk yang sedang dipakai).
     const r = await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=global`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${me.token}` } });
     await log(env, req, me.id, 'logout_all', 'auth', undefined, r.ok ? 'success' : 'failure', r.ok ? undefined : `auth ${r.status}`);
-    return r.ok ? json({ ok: true }) : json({ error: 'auth' }, 502);
+    return r.ok ? json({ ok: true }, 200, { 'Set-Cookie': CLEAR_RT }) : json({ error: 'auth' }, 502);
   }
   if (what === 'admins' || what === 'logs') {
     if (!can(me.role, 'logs', 'r')) {
@@ -436,24 +454,30 @@ async function backfillSlugs(env: Env, tables: string[]): Promise<void> {
 }
 // Perpanjang sesi admin tanpa kata sandi: token akses tetap singkat (±1 jam), refresh token Supabase berotasi tiap dipakai.
 // Batas total sesi 7 hari dijaga klien (web/src/admin/api.ts) dan idealnya juga di Supabase → Authentication → Sessions → Time-box. Peran admin diperiksa ulang tiap perpanjangan.
+// Keluar: hapus cookie refresh dan (bila token akses dikirim) cabut sesi ini di Supabase. Selalu berhasil dari sisi pelanggan.
+async function adminLogout(req: Request, env: Env): Promise<Response> {
+  const origin = req.headers.get('Origin');
+  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
+  const at = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (at && at.length < 4096) await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${at}` } }).catch(() => null);
+  return json({ ok: true }, 200, { 'Set-Cookie': CLEAR_RT });
+}
+
 async function adminRefresh(req: Request, env: Env): Promise<Response> {
   const origin = req.headers.get('Origin');
   if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
   if (await overLimit(env.RATE_LIMITER_ADMIN, reqIp(req), 'refresh', 60)) return json({ error: 'rate_limited' }, 429);
-  const raw = await req.text();
-  if (raw.length > 2000) return json({ error: 'too_large' }, 413);
-  let b: Record<string, unknown>;
-  try { b = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
-  const rt = clean(b.refresh_token, 400);
-  if (!/^[A-Za-z0-9_-]{6,400}$/.test(rt)) return json({ error: 'invalid' }, 401);
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: rt }) });
+  const ck = readRt(req);
+  if (!ck) return json({ error: 'invalid' }, 401);
+  if (Date.now() - ck.t0 >= SESSION_MAX_MS) return json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT }); // masa sesi habis
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: ck.token }) });
   const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
   const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
-  if (!r.ok || !d.access_token || !uid) return r.status === 429 ? json({ error: 'rate_limited' }, 429) : json({ error: 'invalid' }, 401);
+  if (!r.ok || !d.access_token || !uid) return r.status === 429 ? json({ error: 'rate_limited' }, 429) : r.status >= 500 ? json({ error: 'auth' }, 502) : json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT });
   const pr = await sb(env, `admin_profiles?user_id=eq.${uid}&select=role`);
   const p = (pr.ok ? await pr.json().catch(() => null) : null) as { role: string }[] | null;
   if (!Array.isArray(p)) return json({ error: 'auth' }, 502);
-  if (!p[0] || !PERM[p[0].role]) { await log(env, req, uid, 'refresh', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401); }
+  if (!p[0] || !PERM[p[0].role]) { await log(env, req, uid, 'refresh', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT }); }
   return json({ access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600 });
 }
 
@@ -766,10 +790,18 @@ async function media(req: Request, env: Env, ctx: ExecutionContext, key: string)
 // Ketergantungan yang dipakai worker/customer.ts (diberikan sebagai objek agar tidak ada impor melingkar, seperti handleChat).
 const billingDeps: BillingDeps = { json, sb, clean, overLimit, sameOrigin, verifyTurnstile, log };
 
+// RFC 9116. Perbarui "Expires" paling lambat setahun sekali.
+const SECURITY_TXT = `Contact: mailto:halo@rutusdev.com
+Expires: 2027-11-29T00:00:00.000Z
+Preferred-Languages: id, en
+Canonical: https://rutusdev.com/.well-known/security.txt
+`;
+
 const handler = {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(req.url);
     try {
+      if (pathname === '/.well-known/security.txt') return new Response(SECURITY_TXT, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
       if (pathname === '/api/health') return json({ ok: true });
       // Konfigurasi publik halaman admin. Sengaja HANYA site key Turnstile (memang publik): alamat Supabase dan anon key
       // tidak dibuka ke publik karena browser admin tidak memakainya (semua lewat Worker).
@@ -785,6 +817,7 @@ const handler = {
       if (pathname === '/api/diag' && req.method === 'GET' && env.DIAG === '1') return diag(env);
       if (pathname === '/api/leads') return req.method === 'POST' ? handleLead(req, env, ctx) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/refresh') return req.method === 'POST' ? adminRefresh(req, env) : json({ error: 'method' }, 405);
+      if (pathname === '/api/auth/logout') return req.method === 'POST' ? adminLogout(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/login') return req.method === 'POST' ? adminLogin(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/auth/mfa') return req.method === 'POST' ? adminMfa(req, env) : json({ error: 'method' }, 405);
       if (pathname === '/api/usage/ingest') return req.method === 'POST' ? usageIngest(req, env, billingDeps) : json({ error: 'method' }, 405);
