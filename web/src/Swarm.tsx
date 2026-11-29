@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 // Kartu oranye "Bersama klien": BOLA DUNIA berputar pelan, logo RUtusDev menempel di permukaannya (pita lintang seperti kotak/kontainer)
 // dan di satu cincin orbit, ikut berputar mengikuti alur bola.
-// Ditekan (mouse/sentuh/pena): gelombang kejut, logo terlepas dari bola, memencar tak karuan dalam 3D (berputar, berdenyut, berubah warna, berjejak).
+// Ditekan (mouse/sentuh/pena): logo terlepas dari bola, memencar tak karuan dalam 3D (berputar, berdenyut, berubah warna, berjejak).
 // Dilepas: semua tertarik kembali ke posisinya di bola yang masih berputar. Berhenti di luar layar; statis bila "kurangi gerakan".
 
 type P = {
@@ -69,8 +69,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
     let pts: P[] = [], order: P[] = [];
     let wire: Float32Array[] = [], wproj: Float32Array[] = [];
     const m = { x: 0, y: 0 };
-    const rings: { x: number; y: number; t: number }[] = [];
-    let AL = hero ? 0.6 : 1;                                               // pengali opasitas keseluruhan (Hero: 30% di semua layar)
+    let AL = hero ? 0.6 : 1;                                               // pengali opasitas keseluruhan (Hero: 20% di semua layar)
     let lastY = scrollY, kick = 0;
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
     const T = [0, 0, 0];
@@ -84,7 +83,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
     const build = () => {
       const wide = w >= 761;
       R = hero ? Math.min(w * (wide ? 0.22 : 0.4), h * 0.3) : Math.min(w, h) * 0.36; F = R * 4.2;
-      AL = hero ? 0.3 : 1;
+      AL = hero ? 0.2 : 1;
       cx = w / 2; cy = hero ? h * (wide ? 0.42 : 0.4) : h / 2;
       const ns = Math.round(Math.min(hero ? 110 : 90, Math.max(30, (R * R) / 190)));
       const base = Math.min(hero ? 22 : 19, Math.max(9, R * 0.16));
@@ -126,7 +125,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
 
     const size = () => {
       lastW = c.offsetWidth; lastH = c.offsetHeight;
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = Math.min(devicePixelRatio || 1, hero ? 1.5 : 2);   // hero: bitmap lebih kecil → ringan & bebas glitch tile GPU
       w = lastW; h = lastH; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       build(); setRot();
@@ -199,12 +198,6 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
         if (press > 0.15) { p.tr.unshift(sx, sy, p.a, sz); if (p.tr.length > 24) p.tr.length = 24; } else if (p.tr.length) p.tr.length = 0;
       }
       ctx.globalAlpha = 1;
-      for (let i = rings.length - 1; i >= 0; i--) {                        // gelombang kejut
-        const r = rings[i], age = (now - r.t) / 700;
-        if (age >= 1) { rings.splice(i, 1); continue; }
-        ctx.beginPath(); ctx.arc(r.x, r.y, 10 + age * Math.max(w, h) * 0.7, 0, 7);
-        ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - age)})`; ctx.lineWidth = 2.4 * (1 - age) + 0.4; ctx.stroke();
-      }
     };
 
     const step = (now: number) => {
@@ -247,7 +240,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if ((e.target as Element | null)?.closest?.('a,button,input,textarea,select,label,summary')) return;   // tombol & tautan tetap normal
-      pos(e); down = true; rings.push({ x: m.x, y: m.y, t: performance.now() });
+      pos(e); down = true;
       const pw = { x: m.x - cx, y: m.y - cy };
       for (const p of pts) {                                               // impuls awal: ledakan dari titik tekan
         const dx = p.x - pw.x, dy = p.y - pw.y, dz = p.z, d = Math.hypot(dx, dy, dz) + 20, f = Math.min(18, 1200 / d) * (0.6 + p.f);
@@ -272,7 +265,6 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
       if (!down) return;
       down = false; host.classList.remove('swarm-on');
       try { host.releasePointerCapture(e.pointerId); } catch { /* abaikan */ }
-      rings.push({ x: m.x, y: m.y, t: performance.now() });
     };
     const noMenu = (e: Event) => { if (down) e.preventDefault(); };       // tekan-lama di layar sentuh tidak memunculkan menu
     const rs = () => { if (c.offsetWidth !== lastW || (hero ? Math.abs(c.offsetHeight - lastH) > 120 : c.offsetHeight !== lastH)) size(); };

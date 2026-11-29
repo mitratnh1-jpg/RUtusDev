@@ -9,7 +9,7 @@ File yang berubah (timpa ke proyek, struktur folder sama; wrangler.jsonc/env tid
 
 ## Kartu oranye "Bersama klien"
 - Bola dunia kerangka berputar pelan; logo RUtusDev menempel di pita lintang (seperti kotak/kontainer) dan satu cincin orbit, ikut berputar.
-- Ditekan: gelombang kejut, logo terlepas dan memencar 3D tak karuan (berputar, berdenyut, berubah warna, berjejak), bola berputar lebih cepat.
+- Ditekan: logo terlepas dan memencar 3D tak karuan (berputar, berdenyut, berubah warna, berjejak), bola berputar lebih cepat.
 - Dilepas: logo tertarik kembali ke bola yang masih berputar.
 
 ## Hero
@@ -27,7 +27,7 @@ File yang berubah (timpa ke proyek, struktur folder sama; wrangler.jsonc/env tid
 
 ## Hero: bola dunia di belakang teks
 - <Swarm hero /> dipasang di Hero (web/src/App.tsx), opasitas ~60% dan teks diberi bayangan tipis agar tetap kontras. Di PC/tablet bola ada di sisi kanan; di HP di tengah dengan opasitas lebih rendah.
-- Ditekan: gelombang kejut dan logo memencar. Digeser (mouse/jari mendatar): logo di sekitar kursor ikut terlempar searah gerakan. Scroll halaman ikut memutar bola sesaat.
+- Ditekan: logo memencar. Digeser (mouse/jari mendatar): logo di sekitar kursor ikut terlempar searah gerakan. Scroll halaman ikut memutar bola sesaat.
 - Tombol dan tautan tetap normal (tidak memicu efek). Scroll vertikal di HP tetap menggulir halaman.
 
 ## Peta tiruan di globe
@@ -35,4 +35,8 @@ File yang berubah (timpa ke proyek, struktur folder sama; wrangler.jsonc/env tid
 - Peta ikut berputar (timur ke kanan, utara di atas); sisi belakang redup. Saat ditekan peta meredup sementara logo memencar, lalu kembali. Berlaku di Hero dan kartu "Bersama klien".
 
 ## Penyesuaian globe Hero (PC/tablet)
-- Opasitas globe di Hero 30% di semua layar (PC, tablet, HP), ukuran tidak diubah, posisi di tengah. Pengaturan ada di Swarm.tsx (AL).
+- Opasitas globe di Hero 20% di semua layar (PC, tablet, HP), ukuran tidak diubah, posisi di tengah. Pengaturan ada di Swarm.tsx (AL).
+
+## Efek sentuh lingkaran dihapus + perbaikan glitch
+- Gelombang lingkaran saat disentuh (Swarm.tsx) dihapus; titik biru yang menyala di sekitar sentuhan pada Dots.tsx juga dihapus. Efek sentuh kini hanya pada bola dunia dan logo RUtusDev yang memencar.
+- Glitch di screenshot (garis lingkaran rapat, layar terbelah) diduga dari gambar lingkaran besar yang menumpuk saat disentuh berulang. Penyebabnya sudah dihapus, dan resolusi kanvas Hero dibatasi 1,5x agar ringan dan tidak memicu masalah tile GPU.
