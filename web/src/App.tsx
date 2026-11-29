@@ -3,6 +3,8 @@ import { CONTACT, contactLinks, CONTACT_ICON, KATALOG_PDF } from '../../shared/s
 import Dots from './Dots';
 import Defer from './Defer';
 import Deck from './Deck';
+import Swarm from './Swarm';
+import { useDragScroll } from './useDragScroll';
 import Reveal from './Reveal';
 import Catalog from './Catalog';
 import { onScrollFrame, clamp, reducedMotion } from './scroll';
@@ -338,13 +340,17 @@ function ProjectCard({ p }: { p: Project }) {
 }
 
 function Work({ items, loading }: { items: Project[]; loading?: boolean }) {
+  const track = useRef<HTMLDivElement>(null);
+  useDragScroll(track, [loading, items.length]);  // mouse: klik-tahan lalu seret; sentuh memakai gulir bawaan
+  const go = (dir: number) => { const el = track.current; if (el) el.scrollBy({ left: dir * Math.max(280, el.clientWidth * 0.55), behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   return (
     <section className="sandbg" id="work" data-nav="light">
       <Reveal className="wrap">
         <p className="pill">Karya pilihan</p>
         <h2><b>Bukti, bukan janji.</b> <span>Studi kasus yang bisa Anda lihat sendiri.</span></h2>
+        <div className="dnav" aria-label="Geser karya"><button type="button" onClick={() => go(-1)} aria-label="Karya sebelumnya">←</button><button type="button" onClick={() => go(1)} aria-label="Karya berikutnya">→</button></div>
       </Reveal>
-      <div className="dscroll wrap" aria-busy={loading || undefined}>
+      <div className="dscroll wrap" ref={track} aria-busy={loading || undefined}>
         {loading ? [0, 1].map(i => (
           <div className="skdcard" key={i} aria-hidden="true"><Sk w="70%" h={28} mt={0} /><Sk h={150} mt={22} /><Sk /><Sk w="55%" /></div>
         )) : items.length ? items.map(p => <ProjectCard key={p.slug || p.title} p={p} />) : (<>
@@ -407,7 +413,7 @@ function Trust({ t, stats }: { t: Testimonial[]; stats?: Stats }) {
     if (qs[i]) cells.push(<Quote key={'q' + i} x={qs[i]} />);
     if (st[i]) cells.push(<div className="stat" key={'s' + i}><b>{st[i][0]}</b><span>{st[i][1]}</span></div>);
   }
-  cells.push(<div className="art" key="art" aria-hidden="true" />);
+  cells.push(<div className="art" key="art" aria-hidden="true"><Swarm /></div>);
   return (
     <section className="blue" id="trust" data-nav="blue" ref={root}>
       <i className="corners top" aria-hidden="true" />

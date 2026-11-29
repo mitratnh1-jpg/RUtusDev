@@ -182,7 +182,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue)}
  .dcard{min-height:400px}
 }
 @media(min-width:861px){
- .dscroll{grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-columns:unset;overflow:visible}
+ .dscroll{grid-auto-columns:min(46%,560px);scroll-padding-left:20px;padding-top:10px;margin-top:38px;padding-bottom:18px;cursor:grab}
+ .dscroll.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none;scroll-snap-type:none;scroll-behavior:auto}
+ .dscroll img{-webkit-user-drag:none;user-drag:none;pointer-events:none}
  .dcard{min-height:520px;padding:32px}
  .bgrid{grid-template-columns:repeat(3,1fr)}.seals{grid-template-columns:repeat(4,1fr)}.atrack{grid-auto-columns:380px}
 }
@@ -1479,3 +1481,24 @@ button:focus-visible, a:focus-visible {
 .lh-dl{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin-top:26px}
 .lh-dl span{color:var(--dim);font-size:14.5px;max-width:46ch}
 @media(max-width:560px){.lh-dl .btn{width:100%;justify-content:center}}
+
+/* Karya: tombol geser (hanya PC/tablet; di layar kecil cukup digeser dengan jari) */
+.dnav{display:none;gap:8px;position:absolute;right:20px;bottom:0}
+.dnav button{width:44px;height:44px;border-radius:50%;border:1px solid #cfc9c1;background:#fff;color:var(--ink);font:500 18px/1 var(--body);cursor:pointer;transition:background .2s,color .2s,transform .2s,border-color .2s}
+.dnav button:hover{background:var(--ink);color:#fff;border-color:var(--ink);transform:translateY(-2px)}
+.dnav button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#work .wrap:first-child{position:relative}
+@media(min-width:861px){.dnav{display:flex}}
+
+/* Kartu oranye "Bersama klien": kawanan logo RUtusDev yang bisa ditekan */
+.art{cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.art.swarm-on{cursor:grabbing}
+.art .swarm{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.art::after{pointer-events:none}
+
+/* Smartphone: tulisan "Software house & jasa pembuatan website…" di hero diperkecil */
+@media(max-width:760px){
+  .hero .badge{font-size:11px;line-height:1.35;padding:7px 11px;gap:8px;border-radius:8px;margin-bottom:20px}
+  .hero .badge .dot{width:6px;height:6px}
+}
+@media(max-width:380px){.hero .badge{font-size:10px;padding:6px 10px}}
