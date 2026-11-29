@@ -95,21 +95,32 @@ function Nav() {
 type TechItem = { name: string; slug: string; color: string };
 type TechGroup = { label: string; items: TechItem[] };
 const TECH_GROUPS: TechGroup[] = [
-  { label: 'Frontend', items: [
-    { name: 'React', slug: 'react', color: '61DAFB' },
-    { name: 'Vite', slug: 'vite', color: '646CFF' },
-    { name: 'TypeScript', slug: 'typescript', color: '3178C6' },
+  { label: 'Cloud & Hosting', items: [
+    { name: 'Cloudflare', slug: 'cloudflare', color: 'F38020' },
+    { name: 'Vercel', slug: 'vercel', color: 'FFFFFF' },
+    { name: 'Netlify', slug: 'netlify', color: '00C7B7' },
+    { name: 'AWS', slug: 'amazonaws', color: 'FF9900' },
   ] },
-  { label: 'Cloud & Delivery', items: [
-    { name: 'Cloudflare Workers', slug: 'cloudflare', color: 'F38020' },
-    { name: 'Cloudflare R2', slug: 'cloudflare', color: 'F38020' },
-  ] },
-  { label: 'Backend & Database', items: [
+  { label: 'Backend & BaaS', items: [
     { name: 'Supabase', slug: 'supabase', color: '3FCF8E' },
+    { name: 'Firebase', slug: 'firebase', color: 'FFCA28' },
+    { name: 'Appwrite', slug: 'appwrite', color: 'F02E65' },
+    { name: 'PocketBase', slug: 'pocketbase', color: 'B8DBE4' },
+  ] },
+  { label: 'Frontend Framework', items: [
+    { name: 'React', slug: 'react', color: '61DAFB' },
+    { name: 'Vue', slug: 'vuedotjs', color: '4FC08D' },
+    { name: 'Svelte', slug: 'svelte', color: 'FF3E00' },
+    { name: 'Next.js', slug: 'nextdotjs', color: 'FFFFFF' },
+  ] },
+  { label: 'Database', items: [
     { name: 'PostgreSQL', slug: 'postgresql', color: '4169E1' },
+    { name: 'MySQL', slug: 'mysql', color: '4479A1' },
+    { name: 'MongoDB', slug: 'mongodb', color: '47A248' },
+    { name: 'SQLite', slug: 'sqlite', color: '003B57' },
   ] },
 ];
-const TECH_ROTATE_MS = 4200;
+const TECH_ROTATE_MS = 2500;
 function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean }) {
   return (
     <span className={'tech-logo' + (compact ? ' compact' : '')}>
