@@ -20,7 +20,7 @@ const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan
   todo:'Belum mulai', berjalan:'Berjalan', selesai:'Selesai', rendah:'Rendah', sedang:'Sedang', tinggi:'Tinggi',
   archived:'Arsip', admin:'Admin', editor:'Editor', viewer:'Pembaca', success:'Berhasil', failure:'Gagal', denied:'Ditolak' };
 export const GRP: Record<string, string> = { projects_delivery:'crm', leads:'crm', pipeline:'crm', deals:'crm', organizations:'crm', contacts:'crm', interactions:'crm', tasks:'crm', proposals:'finance', invoices:'finance',
-  customers:'billing', plans:'billing', orders:'billing', subscriptions:'billing', billing_invoices:'billing', usage:'billing',
+  customers:'billing', plans:'billing', orders:'billing', subscriptions:'billing', billing_invoices:'billing', payment_proofs:'billing', usage:'billing',
   services:'content', projects:'content', project_categories:'content', technologies:'content', articles:'content', testimonials:'content', clients:'content', media:'content', settings:'content' };
 export const L = (k: unknown): string => (k == null || k === '' ? '' : LBL[String(k)] || String(k));
 export const T: Record<string, Tab> = {
@@ -41,6 +41,7 @@ export const T: Record<string, Tab> = {
   orders: { label:'Pesanan', billing:true },
   subscriptions: { label:'Langganan', billing:true },
   billing_invoices: { label:'Tagihan langganan', billing:true },
+  payment_proofs: { label:'Bukti bayar', billing:true },
   usage: { label:'Pemakaian', billing:true },
   services: { label:'Layanan', title:'title', f:[['title'],['slug'],['summary'],['description','textarea'],['icon'],SORT,PUB] },
   projects: { label:'Portofolio', title:'title', f:[['title'],['slug'],['summary'],['body','textarea'],['category_id','ref','project_categories'],['technology_ids','multi','technologies'],['cover_key','image'],['gallery','gallery'],['demo_url'],['featured','check'],['status','select',['draft','published','archived']]] },

@@ -19,3 +19,11 @@ export const SUB_STATUS: Record<string, string> = { pending: 'Menunggu aktivasi'
 export const INV_STATUS: Record<string, string> = { draft: 'Draf', issued: 'Belum dibayar', partially_paid: 'Dibayar sebagian', paid: 'Lunas', overdue: 'Lewat jatuh tempo', void: 'Dibatalkan' };
 export const CUSTOMER_STATUS: Record<string, string> = { pending_verification: 'Menunggu verifikasi email', active: 'Aktif', suspended: 'Ditangguhkan', closed: 'Ditutup' };
 export const PASSWORD_MIN = 10, PASSWORD_MAX = 72; // 72 = batas bcrypt di Supabase Auth
+
+// ---------- Pembayaran manual (transfer bank) ----------
+export const BANK = { name: 'Bank Mandiri', number: '1390021407238', holder: 'HENDRA SETIAWAN' };
+export const INVOICE_DUE_DAYS = 7;
+export const PROOF_MAX_BYTES = 5_000_000;
+export const PROOF_STATUS: Record<string, string> = { pending: 'Sedang diperiksa', accepted: 'Diterima', rejected: 'Ditolak' };
+// Paket berharga pasti langsung mendapat tagihan; "mulai dari" / penawaran khusus / Rp0 ditinjau admin dulu.
+export const needsReview = (p: { price_monthly?: unknown; limits?: Record<string, unknown> | null }) => !!(p.limits?.quote_only || p.limits?.from) || !(Number(p.price_monthly) > 0);

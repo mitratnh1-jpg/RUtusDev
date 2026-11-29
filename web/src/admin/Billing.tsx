@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { api, errMsg, type Page } from './api';
+import { api, downloadProof, errMsg, type Page } from './api';
 import { T, GRP, rp, fdt } from './meta';
 import { Pager, useLoad, Status } from './ui';
 import { Icon } from './icons';
 import type { Can, Row } from './types';
-import { METRICS, METRIC_KEYS, LIMIT_FLAGS, ORDER_STATUS, SUB_STATUS, INV_STATUS, CUSTOMER_STATUS } from '../../../shared/billing';
+import { METRICS, METRIC_KEYS, LIMIT_FLAGS, ORDER_STATUS, SUB_STATUS, INV_STATUS, CUSTOMER_STATUS, PROOF_STATUS } from '../../../shared/billing';
 
 // Portal pelanggan & penagihan (API: worker/customer.ts). Aksi sensitif (setujui, aktifkan, bayar, tangguhkan) dicatat di log audit oleh server.
-const SEL: Record<string, Record<string, string>> = { customers: CUSTOMER_STATUS, orders: ORDER_STATUS, subscriptions: SUB_STATUS, billing_invoices: { ...INV_STATUS, overdue: 'Lewat jatuh tempo' } };
+const SEL: Record<string, Record<string, string>> = { customers: CUSTOMER_STATUS, orders: ORDER_STATUS, subscriptions: SUB_STATUS, billing_invoices: { ...INV_STATUS, overdue: 'Lewat jatuh tempo' }, payment_proofs: PROOF_STATUS };
 const ask = (msg: string, def = '') => { const v = prompt(msg, def); return v === null ? null : v.trim(); };
 
 export function BillingKpi({ onNav }: { onNav: (k: string) => void }) {
@@ -47,7 +47,7 @@ export function BillingKpi({ onNav }: { onNav: (k: string) => void }) {
 
 export default function Billing({ tab, can }: { tab: string; can: Can }) {
   const t = T[tab], cw = can(GRP[tab], 'w');
-  const [page, setPage] = useState(1), [flt, setFlt] = useState(''), [q, setQ] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [editing, setEditing] = useState<Row | null>(null);
+  const [page, setPage] = useState(1), [flt, setFlt] = useState(tab === 'payment_proofs' ? 'pending' : ''), [q, setQ] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [editing, setEditing] = useState<Row | null>(null);
   const [month, setMonth] = useState(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7));
   const path = tab === 'usage' ? `usage?month=${month}` : `${tab}?page=${page}${flt ? `&status=${flt}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
   const list = useLoad<any>(() => api(path), [path]);
@@ -82,8 +82,15 @@ export default function Billing({ tab, can }: { tab: string; can: Can }) {
             {tab === 'orders' && <><b>{r.customer?.name} → {r.plan?.name}</b><small>{ORDER_STATUS[r.status] || r.status} · {rp(r.amount)} · {fdt(r.requested_at)}{r.notes ? ' · "' + r.notes + '"' : ''}</small></>}
             {tab === 'subscriptions' && <><b>{r.customer?.name} · {r.plan?.name}</b><small>{SUB_STATUS[r.status] || r.status} · {rp(r.amount_monthly)}/bln · periode {fdt(r.period_start)} – {fdt(r.period_end)}{r.cancel_at_period_end ? ' · berhenti di akhir periode' : ''}{r.suspended_reason ? ' · ' + r.suspended_reason : ''}</small></>}
             {tab === 'billing_invoices' && <><b>{r.invoice_no} · {r.customer?.name}</b><small>{INV_STATUS[r.status] || r.status} · {rp(r.amount)} (dibayar {rp(r.paid_amount)}) · jatuh tempo {fdt(r.due_at)}</small></>}
+            {tab === 'payment_proofs' && <><b>{r.invoice?.invoice_no} · {r.customer?.name}</b><small>{PROOF_STATUS[r.status] || r.status} · tagihan {rp(r.invoice?.amount)} (dibayar {rp(r.invoice?.paid_amount)}) · pengirim {r.sender_name}{r.customer?.whatsapp ? ' · WA ' + r.customer.whatsapp : ''} · {fdt(r.created_at)}{r.admin_note ? ' · ' + r.admin_note : ''}</small></>}
           </div>
+          {tab === 'payment_proofs' && <button className="g" disabled={busy} onClick={() => run(() => downloadProof(r.id, `${r.invoice?.invoice_no}.${String(r.object_key).split('.').pop()}`))}>Unduh bukti</button>}
           {cw && <div className="acts">
+            {tab === 'payment_proofs' && r.status === 'pending' && <>
+              <button disabled={busy} onClick={() => {
+                const a = ask('Cek mutasi rekening dulu. Nominal yang benar-benar masuk (Rp):', String(Number(r.invoice?.amount) - Number(r.invoice?.paid_amount))); if (a) act(`payment_proofs/${r.id}/accept`, { amount: Number(a.replace(/\D/g, '')) });
+              }}>Terima</button>
+              <button className="d" disabled={busy} onClick={() => { const n = ask('Alasan penolakan (tampil ke pelanggan):'); if (n) act(`payment_proofs/${r.id}/reject`, { note: n }); }}>Tolak</button></>}
             {tab === 'customers' && ['active', 'suspended', 'closed'].filter(s => s !== r.status).map(s => <button key={s} className="g" disabled={busy} onClick={() => confirm(`Ubah status ${r.name} menjadi ${CUSTOMER_STATUS[s]}?`) && act(`customers/${r.id}`, { status: s }, 'PATCH')}>{CUSTOMER_STATUS[s]}</button>)}
             {tab === 'plans' && <button className="g" onClick={() => setEditing(r)}>Edit</button>}
             {tab === 'orders' && r.status === 'pending_review' && <>

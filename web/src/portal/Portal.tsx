@@ -17,7 +17,8 @@ export default function Portal() {
   useEffect(() => { if (authed) get<{ name: string }>('me').then(m => setName(m.name)).catch(() => {}); }, [authed]);
 
   const logout = async () => { try { await post('logout', {}); } catch { /* sesi sudah berakhir */ } setToken(''); setAuthed(false); setName(''); go('/portal/login'); };
-  const onAuthed = () => { setAuthed(true); go('/portal'); };
+  // Setelah masuk, kembali ke halaman yang tadinya dituju (mis. /portal/paket dari katalog).
+  const onAuthed = () => { setAuthed(true); go(PUBLIC.includes(path) ? '/portal' : path); };
   const isPublic = PUBLIC.includes(path);
 
   let body;
@@ -25,7 +26,7 @@ export default function Portal() {
   else if (path === '/portal/reset') body = <Reset go={go} />;
   else if (!authed || isPublic) {
     body = path === '/portal/lupa' ? <Forgot go={go} /> : path === '/portal/kirim-ulang' ? <Resend go={go} /> : <AuthScreen mode={path === '/portal/register' ? 'register' : 'login'} go={go} onAuthed={onAuthed} />;
-  } else body = path === '/portal/paket' ? <Plans /> : path === '/portal/pesanan' ? <Orders /> : path === '/portal/tagihan' ? <Invoices /> : <Dashboard name={name || 'pelanggan'} go={go} />;
+  } else body = path === '/portal/paket' ? <Plans go={go} /> : path === '/portal/pesanan' ? <Orders go={go} /> : path === '/portal/tagihan' ? <Invoices name={name || 'pelanggan'} /> : <Dashboard name={name || 'pelanggan'} go={go} />;
 
   return (
     <div className="pt">

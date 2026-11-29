@@ -81,4 +81,13 @@ export async function downloadPdf(kind: string, id: string, name: string): Promi
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// Bukti bayar bersifat privat: diambil dengan token admin lalu dibuka sebagai unduhan.
+export async function downloadProof(id: string, name: string): Promise<void> {
+  const x = await authFetch(`/api/admin/payment_proofs/${id}/file`);
+  if (!x.ok) await fail(x);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await x.blob()); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));

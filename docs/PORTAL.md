@@ -52,3 +52,12 @@ Server-ke-server, bukan dari browser. Header `Authorization: Bearer <USAGE_INGES
 
 ## Belum dikerjakan (butuh keputusan/integrasi)
 Payment gateway & webhook; pelanggan membatalkan sendiri; pemetaan otomatis domain→pelanggan untuk menghitung `requests`; ekspor CSV, tren 6–12 bulan, top 10 pemakaian; ringkasan pemakaian masih membaca maks. 1.000 baris/bulan; notifikasi admin untuk pesanan baru; pajak; add-on (`subscription_items`). Dashboard lama tetap memakai 200 baris terbaru; KPI langganan dihitung di database (view `billing_kpi`).
+
+## Alur pemesanan & pembayaran manual
+1. Pelanggan daftar di `/portal/register`, verifikasi email, lalu masuk.
+2. Pilih paket. Harga pasti → tagihan langsung terbit. Paket "mulai dari", penawaran khusus, atau Rp0 → ditinjau admin (tab Pesanan).
+3. Transfer ke rekening di `shared/billing.ts` (`BANK`).
+4. Konfirmasi: unggah bukti di menu Tagihan, atau chat WhatsApp / Telegram.
+5. Admin cek mutasi rekening, lalu Terima di tab **Bukti bayar** (jalur unggah) atau **Catat pembayaran** di tab Tagihan langganan (jalur chat). Tagihan lunas = langganan aktif.
+
+Wajib: jalankan `supabase/migrations/20261201_001_payment_proofs.sql` sebelum deploy. Bukti disimpan privat di R2 (`proofs/`).

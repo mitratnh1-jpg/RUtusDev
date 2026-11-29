@@ -26,7 +26,8 @@ function pricePage(k: KCat): string {
   }).join('');
   const others = KATALOG.filter(x => x.slug !== k.slug).map(x => `<a href="/layanan/${x.slug}">${esc(x.short)}</a>`).join('');
   return `${crumbs(k.short)}<header class="kt-head"><p class="kt-tag">Bagian ${k.no} katalog</p><h1>${esc(k.title)}</h1><p class="lead">${esc(k.summary)}</p>` +
-    `<p class="kt-hl"><span>Estimasi</span><b>${esc(k.headline)}</b></p>${cta('', k.slug)}</header>` +
+    `<p class="kt-hl"><span>Estimasi</span><b>${esc(k.headline)}</b></p>${cta('', k.slug)}` +
+    (['cloud-server', 'pemeliharaan'].includes(k.slug) ? `<p class="kt-small"><a href="/portal/paket">Pesan paket bulanan lewat portal pelanggan (daftar / masuk dulu) →</a></p>` : '') + `</header>` +
     (k.audience ? `<p class="kt-aud"><b>Cocok untuk:</b> ${esc(k.audience)}</p>` : '') +
     groups + k.notes.map(note).join('') +
     (k.slug === 'cloud-server' ? `<p class="kt-small"><a href="/jasa/jasa-pembuatan-website-aplikasi-cloud-hosting">Panduan lengkap: batas traffic, pengguna, database, dan storage tiap paket →</a></p>` : '') +

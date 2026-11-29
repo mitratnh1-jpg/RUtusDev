@@ -138,7 +138,7 @@ const GROUP: Record<string, string> = {
   leads: 'crm', organizations: 'crm', contacts: 'crm', deals: 'crm', interactions: 'crm', tasks: 'crm', projects_delivery: 'crm',
   proposals: 'finance', invoices: 'finance', activity_logs: 'logs',
   // Portal pelanggan & penagihan (worker/customer.ts). Tulis = admin saja; viewer hanya baca.
-  billing_summary: 'billing', plans: 'billing', customers: 'billing', orders: 'billing', subscriptions: 'billing', billing_invoices: 'billing', usage: 'billing', billing_run: 'billing',
+  billing_summary: 'billing', plans: 'billing', customers: 'billing', orders: 'billing', subscriptions: 'billing', billing_invoices: 'billing', payment_proofs: 'billing', usage: 'billing', billing_run: 'billing',
 };
 const can = (role: string, group: string, lv: Level) => (PERM[role]?.[group] || '').includes(lv);
 const LEVEL: Record<string, Level> = { GET: 'r', POST: 'w', PUT: 'w', PATCH: 'w', DELETE: 'd' };

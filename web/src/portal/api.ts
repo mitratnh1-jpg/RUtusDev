@@ -27,9 +27,18 @@ const MSG: Record<string, string> = {
   email_unavailable: 'Pendaftaran belum dibuka (pengiriman email verifikasi belum aktif). Silakan hubungi kami.', email_failed: 'Email verifikasi gagal dikirim. Coba daftar lagi sebentar lagi.',
   invalid_or_expired: 'Tautan tidak valid atau sudah kedaluwarsa. Minta tautan baru.', plan_unavailable: 'Paket ini tidak tersedia.',
   already_subscribed: 'Anda sudah memiliki langganan paket ini.', duplicate_order: 'Anda masih punya pesanan terbuka untuk paket ini.', too_many_open: 'Terlalu banyak pesanan yang belum diproses. Tunggu tinjauan kami.',
-  forbidden: 'Permintaan ditolak.', server: 'Terjadi gangguan di server. Coba lagi nanti.', unauthorized: 'Sesi berakhir. Silakan masuk lagi.',
+  file_size: 'Ukuran berkas maksimal 5 MB.', file_type: 'Gunakan berkas JPG, PNG, WebP, atau PDF.', proof_pending: 'Bukti sebelumnya masih diperiksa.',
+  too_many_proofs: 'Batas unggahan untuk tagihan ini tercapai. Konfirmasi lewat WhatsApp atau Telegram.', not_payable: 'Tagihan ini tidak perlu dibayar lagi.',
+  cannot_cancel: 'Pesanan tidak bisa dibatalkan karena sudah diproses atau ada pembayaran. Hubungi kami.', forbidden: 'Permintaan ditolak.', server: 'Terjadi gangguan di server. Coba lagi nanti.', unauthorized: 'Sesi berakhir. Silakan masuk lagi.',
 };
 export const errText = (e: unknown, fallback = 'Terjadi kesalahan. Coba lagi.') => (e instanceof ApiError ? MSG[e.code] || (e.status === 422 ? 'Data belum valid. Periksa isian Anda.' : fallback) : fallback);
+export async function uploadProof(invoiceId: string, file: File, sender: string): Promise<void> {
+  const body = new FormData(); body.set('file', file); body.set('sender', sender);
+  const r = await fetch('/api/customer/proofs/' + invoiceId, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  const d = (await r.json().catch(() => ({}))) as { error?: string };
+  if (r.status === 401) { setToken(''); onExpire(); }
+  if (!r.ok) throw new ApiError(String(d.error || r.status), r.status);
+}
 export const rp = (n: unknown) => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
 export const tgl = (s?: string | null) => (s ? new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 export const fmtQty = (n: number, unit: string) => {

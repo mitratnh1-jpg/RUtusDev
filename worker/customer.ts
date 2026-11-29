@@ -8,7 +8,7 @@
 import type { Env } from './index';
 import { sendMail as brevoMail } from './mail';
 import { runBilling, AUTO } from './lifecycle';
-import { METRICS, METRIC_KEYS, LIMIT_FLAGS, PASSWORD_MIN, PASSWORD_MAX } from '../shared/billing';
+import { METRICS, METRIC_KEYS, LIMIT_FLAGS, PASSWORD_MIN, PASSWORD_MAX, BANK, INVOICE_DUE_DAYS, PROOF_MAX_BYTES, needsReview } from '../shared/billing';
 
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> } | undefined;
 export interface Deps {
@@ -226,6 +226,124 @@ async function reset(req: Request, env: Env, d: Deps): Promise<Response> {
   return d.json({ ok: true });
 }
 
+// ---------- tagihan, notifikasi, dan bukti bayar ----------
+const rupiah = (n: unknown) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
+const post = async (env: Env, d: Deps, table: string, body: Row): Promise<Row | null> => {
+  const r = await d.sb(env, table, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(body) });
+  return r.ok ? ((await r.json().catch(() => [])) as Row[])[0] ?? null : null;
+};
+const update = async (env: Env, d: Deps, path: string, body: Row): Promise<Row | null> => {
+  const r = await d.sb(env, path, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(body) });
+  return r.ok ? ((await r.json().catch(() => [])) as Row[])[0] ?? null : null;
+};
+// Langganan "pending" + tagihan pertama. Gagal = langganan dihapus lagi; pemanggil memulihkan status pesanan.
+async function firstBill(env: Env, d: Deps, o: { id: string; customer_id: string; plan_id: string }, amount: number): Promise<{ subId: string; inv: Row } | null> {
+  const s = await post(env, d, 'subscriptions', { customer_id: o.customer_id, plan_id: o.plan_id, order_id: o.id, amount_monthly: amount, status: 'pending' });
+  if (!s) return null;
+  for (let t = 0; t < 3; t++) {
+    const inv = await post(env, d, 'billing_invoices', { customer_id: o.customer_id, subscription_id: s.id, invoice_no: invoiceNo(), amount, status: 'issued', due_at: new Date(Date.now() + INVOICE_DUE_DAYS * 864e5).toISOString() });
+    if (inv) return { subId: s.id, inv };
+  }
+  await d.sb(env, `subscriptions?id=eq.${s.id}`, { method: 'DELETE' });
+  return null;
+}
+// Notifikasi bersifat tambahan: kegagalan tidak boleh menggagalkan pesanan / unggahan.
+async function notifyAdmin(env: Env, text: string): Promise<void> {
+  const to = (env.NOTIFY_TO || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 5), hook = env.NOTIFY_WEBHOOK_URL || '';
+  await Promise.allSettled([
+    to.length ? brevoMail(env, { to, subject: text.slice(0, 90), html: `<p>${esc(text)}</p><p><a href="${esc(env.ALLOWED_ORIGIN || '')}/admin/">Buka panel admin</a></p>` }) : null,
+    /^https:\/\//.test(hook) ? fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, content: text, event: 'billing' }), signal: AbortSignal.timeout(8000) }) : null,
+  ]);
+}
+const payText = (inv: Row) => `Tagihan ${inv.invoice_no} sebesar ${rupiah(inv.amount)}. Transfer ke ${BANK.name} ${BANK.number} a.n. ${BANK.holder}, lalu konfirmasi lewat portal, WhatsApp, atau Telegram.`;
+
+// Catat satu pembayaran; aktifkan / perpanjang langganan bila tagihan menjadi lunas.
+async function recordPayment(env: Env, d: Deps, inv: Row, amt: number, ref: string | null, by: string): Promise<{ res: Response; ok: boolean; note?: string }> {
+  const now = new Date(), id = inv.id as string, bad = (b: Row, s: number) => ({ ok: false, res: d.json(b, s) });
+  if (['paid', 'void'].includes(inv.status)) return bad({ error: 'conflict', detail: inv.status === 'paid' ? 'Tagihan sudah lunas.' : 'Tagihan dibatalkan.' }, 409);
+  const remaining = Number(inv.amount) - Number(inv.paid_amount);
+  if (!(amt > 0)) return bad({ error: 'invalid', detail: 'Nominal pembayaran tidak valid' }, 422);
+  if (amt > remaining) return bad({ error: 'exceeds', detail: `Nominal melebihi sisa tagihan (${remaining}).` }, 422);
+  const pr = await d.sb(env, 'payments', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ invoice_id: id, provider: 'manual', external_reference: ref, amount: amt, recorded_by: by }) });
+  if (pr.status === 409) return bad({ error: 'duplicate_reference', detail: 'Referensi pembayaran ini sudah dicatat (idempoten).' }, 409);
+  if (!pr.ok) return bad({ error: 'db' }, 502);
+  // Total dihitung ulang dari seluruh pembayaran terkonfirmasi (bukan dari angka lama) agar aman bila dua admin mencatat bersamaan.
+  const ps = await q<Row>(env, d, `payments?invoice_id=eq.${id}&status=eq.confirmed&select=amount&limit=500`);
+  const paid = (ps || []).reduce((a, x) => a + Number(x.amount), 0), full = paid >= Number(inv.amount);
+  const upd = (await update(env, d, `billing_invoices?id=eq.${id}&status=not.in.(paid,void)`, { paid_amount: paid, status: full ? 'paid' : 'partially_paid', ...(full ? { paid_at: now.toISOString() } : {}) }));
+  if (!upd) return bad({ error: 'conflict' }, 409);
+  let activated = false;
+  // Aktivasi/perpanjangan HANYA saat tagihan berpindah ke lunas (filter status=neq.paid di atas menjamin sekali saja).
+  if (full && inv.subscription_id) {
+    const s = (await q<Row>(env, d, `subscriptions?id=eq.${inv.subscription_id}&select=*&limit=1`))?.[0];
+    // Langganan yang ditangguhkan OTOMATIS (cron, alasan diawali "otomatis:") aktif kembali saat tagihan lunas; penangguhan manual admin tidak.
+    const autoSus = s?.status === 'suspended' && typeof s.suspended_reason === 'string' && s.suspended_reason.startsWith(AUTO);
+    if (s && (['pending', 'active', 'past_due', 'trialing'].includes(s.status) || autoSus)) {
+      let ps2: Date, pe2: Date;
+      const invEnd = inv.period_end ? new Date(`${inv.period_end}T00:00:00Z`) : null, invStart = inv.period_start ? new Date(`${inv.period_start}T00:00:00Z`) : null;
+      if (s.status === 'pending' || !s.period_end || !invEnd || invEnd <= now) { ps2 = now; pe2 = addMonths(now, 1); await update(env, d, `billing_invoices?id=eq.${id}`, { period_start: ymd(ps2), period_end: ymd(pe2) }); } // tagihan pertama atau periode sudah lewat: mulai bulan baru dari sekarang
+      else { pe2 = new Date(Math.max(new Date(s.period_end).getTime(), invEnd.getTime())); ps2 = invStart && invStart > new Date(s.period_start || 0) ? invStart : new Date(s.period_start || now); }
+      await update(env, d, `subscriptions?id=eq.${s.id}`, { status: 'active', suspended_reason: null, suspended_at: null, period_start: ps2.toISOString(), period_end: pe2.toISOString(), next_billing_at: pe2.toISOString() });
+      if (s.order_id) await update(env, d, `orders?id=eq.${s.order_id}&status=eq.awaiting_payment`, { status: 'paid' });
+      activated = true;
+    }
+  }
+  // Lunas lewat jalur apa pun: bukti yang masih menunggu ikut ditutup.
+  if (full) await update(env, d, `payment_proofs?invoice_id=eq.${id}&status=eq.pending`, { status: 'accepted', reviewed_by: by, reviewed_at: now.toISOString() });
+  return { ok: true, note: `Rp${amt}${ref ? ' ref=' + ref : ''}${full ? ' lunas' : ' sebagian'}${activated ? ' → langganan aktif' : ''}`,
+    res: d.json({ ok: true, status: full ? 'paid' : 'partially_paid', paid_amount: paid, activated }) };
+}
+
+// Unggah bukti transfer. Tagihan harus milik pelanggan ini; jenis berkas diperiksa dari isinya.
+async function uploadProof(req: Request, env: Env, d: Deps, c: Cust, authId: string, invId: string): Promise<Response> {
+  if (await d.overLimit(env.RATE_LIMITER_REG, ip(req), 'cproof', 5)) return d.json({ error: 'rate_limited' }, 429);
+  if (Number(req.headers.get('Content-Length') || 0) > PROOF_MAX_BYTES + 20000) return d.json({ error: 'file_size' }, 413);
+  const found = await q<Row>(env, d, `billing_invoices?id=eq.${invId}&customer_id=eq.${c.id}&select=id,invoice_no,amount,status&limit=1`);
+  if (!found) return d.json({ error: 'server' }, 502);
+  const inv = found[0];
+  if (!inv) return d.json({ error: 'not_found' }, 404);
+  if (!['issued', 'partially_paid', 'overdue'].includes(inv.status)) return d.json({ error: 'not_payable' }, 409);
+  const prev = await q<Row>(env, d, `payment_proofs?invoice_id=eq.${invId}&select=status&limit=20`);
+  if (!prev) return d.json({ error: 'server' }, 502);
+  if (prev.some(p => p.status === 'pending')) return d.json({ error: 'proof_pending' }, 409);
+  if (prev.length >= 10) return d.json({ error: 'too_many_proofs' }, 429);
+  const form = await req.formData().catch(() => null), file = form?.get('file') as unknown as File | null, sender = d.clean(form?.get('sender'), 120);
+  if (!file || typeof file === 'string' || !sender) return d.json({ error: 'invalid' }, 422);
+  if (!file.size || file.size > PROOF_MAX_BYTES) return d.json({ error: 'file_size' }, 413);
+  const buf = await file.arrayBuffer(), b = new Uint8Array(buf.slice(0, 12)), is = (...x: number[]) => x.every((v, n) => b[n] === v);
+  const type = is(0x89, 0x50, 0x4e, 0x47) ? ['png', 'image/png'] : is(0xff, 0xd8, 0xff) ? ['jpg', 'image/jpeg'] : is(0x25, 0x50, 0x44, 0x46) ? ['pdf', 'application/pdf']
+    : is(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 ? ['webp', 'image/webp'] : null;
+  if (!type) return d.json({ error: 'file_type' }, 415);
+  const key = `proofs/${invId}/${crypto.randomUUID()}.${type[0]}`; // awalan proofs/ tidak dilayani rute publik /media/
+  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type[1] } });
+  const row = await post(env, d, 'payment_proofs', { invoice_id: invId, customer_id: c.id, object_key: key, mime: type[1], sender_name: sender });
+  if (!row) { await env.MEDIA.delete(key); return d.json({ error: 'server' }, 502); }
+  await d.log(env, req, authId, 'upload', 'payment_proofs', row.id);
+  await notifyAdmin(env, `Bukti bayar baru untuk ${inv.invoice_no} (${rupiah(inv.amount)}) dari ${c.name}, pengirim ${sender}.`);
+  return d.json({ ok: true }, 201);
+}
+
+// Pelanggan membatalkan pesanan yang belum ada pembayaran maupun bukti menunggu.
+async function cancelOrder(req: Request, env: Env, d: Deps, c: Cust, authId: string, orderId: string): Promise<Response> {
+  const o = (await q<Row>(env, d, `orders?id=eq.${orderId}&customer_id=eq.${c.id}&select=id,status&limit=1`))?.[0];
+  if (!o) return d.json({ error: 'not_found' }, 404);
+  if (!['pending_review', 'awaiting_payment'].includes(o.status)) return d.json({ error: 'cannot_cancel' }, 409);
+  const subs = await q<Row>(env, d, `subscriptions?order_id=eq.${orderId}&select=id,status&limit=5`);
+  if (!subs || subs.some(s => s.status !== 'pending')) return d.json({ error: 'cannot_cancel' }, 409);
+  const ids = subs.map(s => s.id).join(',');
+  if (ids) {
+    const invs = await q<Row>(env, d, `billing_invoices?subscription_id=in.(${ids})&select=id,paid_amount,proofs:payment_proofs(status)&limit=20`);
+    if (!invs || invs.some(i => Number(i.paid_amount) > 0 || (i.proofs as Row[]).some(p => p.status === 'pending'))) return d.json({ error: 'cannot_cancel' }, 409);
+  }
+  if (!(await update(env, d, `orders?id=eq.${orderId}&status=eq.${o.status}`, { status: 'cancelled' }))) return d.json({ error: 'cannot_cancel' }, 409);
+  if (ids) {
+    await update(env, d, `billing_invoices?subscription_id=in.(${ids})&paid_amount=eq.0`, { status: 'void' });
+    await update(env, d, `subscriptions?id=in.(${ids})&status=eq.pending`, { status: 'cancelled' });
+  }
+  await d.log(env, req, authId, 'cancel', 'orders', orderId);
+  return d.json({ ok: true });
+}
+
 // ---------- API pelanggan ----------
 const OPEN_SUB = ['pending', 'trialing', 'active', 'past_due'];
 export async function customerApi(req: Request, env: Env, parts: string[], d: Deps): Promise<Response> {
@@ -257,11 +375,11 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
     const r = await q(env, d, `orders?customer_id=eq.${c.id}&select=id,status,amount,requested_at,notes,admin_notes,plan:plans(code,name)&order=created_at.desc&limit=50`);
     return r ? d.json(r) : d.json({ error: 'server' }, 502);
   }
-  if (what === 'orders' && M === 'POST') {
+  if (what === 'orders' && M === 'POST' && !sub) {
     const b = await readJson(req, 3000); if (!b) return d.json({ error: 'bad_json' }, 400);
     const planId = d.clean(b.plan_id, 40); if (!UUID.test(planId)) return d.json({ error: 'invalid' }, 422);
     // Browser hanya mengirim plan_id (+ catatan). Harga dibaca dari tabel plans; status awal selalu pending_review.
-    const plan = await q<Row>(env, d, `plans?id=eq.${planId}&is_active=eq.true&select=id,name,price_monthly&limit=1`);
+    const plan = await q<Row>(env, d, `plans?id=eq.${planId}&is_active=eq.true&select=id,name,price_monthly,limits&limit=1`);
     if (plan === null) return d.json({ error: 'server' }, 502);
     if (!plan[0]) return d.json({ error: 'plan_unavailable' }, 404);
     const [open, subs] = await Promise.all([
@@ -276,14 +394,27 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
     const o = r.ok ? ((await r.json().catch(() => [])) as Row[])[0] : null;
     if (!o) return d.json({ error: 'server' }, 502);
     await d.log(env, req, authId, 'create', 'orders', o.id);
-    return d.json({ order: { id: o.id, status: o.status, amount: o.amount, plan: plan[0].name } }, 201);
+    // Harga pasti: tagihan langsung terbit. Bila gagal, pesanan tetap menunggu tinjauan admin.
+    let invoiceId: string | null = null, status = o.status as string;
+    if (!needsReview(plan[0])) {
+      const claimed = await update(env, d, `orders?id=eq.${o.id}&status=eq.pending_review`, { status: 'awaiting_payment' });
+      const bill = claimed ? await firstBill(env, d, { id: o.id, customer_id: c.id, plan_id: planId }, Number(o.amount)) : null;
+      if (bill) {
+        invoiceId = bill.inv.id; status = 'awaiting_payment';
+        await sendMail(env, c.email, `Tagihan ${bill.inv.invoice_no}`, 'Pesanan diterima, silakan bayar', payText(bill.inv), 'Lihat tagihan', `${originOf(req, env)}/portal/tagihan`);
+      } else if (claimed) await update(env, d, `orders?id=eq.${o.id}`, { status: 'pending_review' });
+    }
+    await notifyAdmin(env, `Pesanan baru: ${c.name} memesan ${plan[0].name} (${invoiceId ? 'menunggu pembayaran' : 'perlu ditinjau'}).`);
+    return d.json({ order: { id: o.id, status, amount: o.amount, plan: plan[0].name }, invoice_id: invoiceId }, 201);
   }
+  if (what === 'orders' && M === 'POST' && UUID.test(sub) && parts[2] === 'cancel') return cancelOrder(req, env, d, c, authId, sub);
+  if (what === 'proofs' && M === 'POST' && UUID.test(sub || '')) return uploadProof(req, env, d, c, authId, sub);
   if (what === 'subscription' && M === 'GET') {
     const r = await q(env, d, `subscriptions?customer_id=eq.${c.id}&select=id,status,amount_monthly,period_start,period_end,next_billing_at,cancel_at_period_end,suspended_reason,plan:plans(code,name,limits)&order=created_at.desc&limit=20`);
     return r ? d.json(r) : d.json({ error: 'server' }, 502);
   }
   if (what === 'invoices' && M === 'GET') {
-    const r = await q(env, d, `billing_invoices?customer_id=eq.${c.id}&select=id,invoice_no,period_start,period_end,amount,paid_amount,status,due_at,paid_at,created_at&order=created_at.desc&limit=100`);
+    const r = await q(env, d, `billing_invoices?customer_id=eq.${c.id}&select=id,invoice_no,period_start,period_end,amount,paid_amount,status,due_at,paid_at,created_at,proofs:payment_proofs(status,admin_note,created_at)&order=created_at.desc&limit=100`);
     return r ? d.json(r.map(shapeInvoice)) : d.json({ error: 'server' }, 502);
   }
   if (what === 'usage' && M === 'GET') {
@@ -301,7 +432,7 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
 
 // ================= ADMIN =================
 // Dipanggil dari adminHandle setelah autentikasi, MFA, dan pemeriksaan hak akses grup "billing" (rwd: admin, r: viewer).
-export const BILLING_TABLES = new Set(['billing_summary', 'plans', 'customers', 'orders', 'subscriptions', 'billing_invoices', 'usage', 'billing_run']);
+export const BILLING_TABLES = new Set(['billing_summary', 'plans', 'customers', 'orders', 'subscriptions', 'billing_invoices', 'payment_proofs', 'usage', 'billing_run']);
 const PER = 20;
 async function list(env: Env, d: Deps, url: URL, path: string): Promise<Response> {
   const n = Math.floor(Number(url.searchParams.get('page'))), page = n >= 1 ? Math.min(n, 100000) : 1;
@@ -434,21 +565,19 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
       const claimed = await first(await patch(`orders?id=eq.${id}&status=eq.pending_review`, { status: amount === 0 ? 'approved' : 'awaiting_payment', amount, admin_notes: d.clean(b.note, 300) || null }));
       if (!claimed) return d.json({ error: 'conflict', detail: 'Pesanan sudah diproses.' }, 409);
       const free = amount === 0, periodEnd = addMonths(now, 1);
-      const sr = await first(await d.sb(env, 'subscriptions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({
-        customer_id: o.customer_id, plan_id: o.plan_id, order_id: id, amount_monthly: amount,
-        ...(free ? { status: 'active', period_start: now.toISOString(), period_end: periodEnd.toISOString(), next_billing_at: periodEnd.toISOString() } : { status: 'pending' }) }) }));
-      if (!sr) { await patch(`orders?id=eq.${id}`, { status: 'pending_review' }); return d.json({ error: 'db' }, 502); }
-      let invId: string | null = null;
-      if (!free) {
-        for (let t = 0; t < 3 && !invId; t++) {
-          const ir = await first(await d.sb(env, 'billing_invoices', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({
-            customer_id: o.customer_id, subscription_id: sr.id, invoice_no: invoiceNo(), amount, status: 'issued', due_at: new Date(now.getTime() + 7 * 864e5).toISOString() }) }));
-          invId = ir?.id ?? null;
+      let subId: string | null = null, invId: string | null = null;
+      if (free) subId = (await post(env, d, 'subscriptions', { customer_id: o.customer_id, plan_id: o.plan_id, order_id: id, amount_monthly: 0, status: 'active', period_start: now.toISOString(), period_end: periodEnd.toISOString(), next_billing_at: periodEnd.toISOString() }))?.id ?? null;
+      else {
+        const bill = await firstBill(env, d, { id, customer_id: o.customer_id, plan_id: o.plan_id }, amount);
+        if (bill) {
+          subId = bill.subId; invId = bill.inv.id;
+          const cu = (await q<Row>(env, d, `customers?id=eq.${o.customer_id}&select=email&limit=1`))?.[0];
+          if (cu) await sendMail(env, cu.email, `Tagihan ${bill.inv.invoice_no}`, 'Pesanan disetujui, silakan bayar', payText(bill.inv), 'Lihat tagihan', `${originOf(req, env)}/portal/tagihan`);
         }
-        if (!invId) { await d.sb(env, `subscriptions?id=eq.${sr.id}`, { method: 'DELETE' }); await patch(`orders?id=eq.${id}`, { status: 'pending_review' }); return d.json({ error: 'db' }, 502); }
       }
+      if (!subId) { await patch(`orders?id=eq.${id}`, { status: 'pending_review' }); return d.json({ error: 'db' }, 502); }
       await audit('approve', 'orders', id, `amount=${amount}${free ? ' gratis→aktif' : ''}`);
-      return d.json({ ok: true, subscription_id: sr.id, invoice_id: invId }, 201);
+      return d.json({ ok: true, subscription_id: subId, invoice_id: invId }, 201);
     }
     return d.json({ error: 'method' }, 405);
   }
@@ -523,39 +652,43 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
       return d.json({ ok: true });
     }
     if (action === 'pay') {
-      if (['paid', 'void'].includes(inv.status)) return d.json({ error: 'conflict', detail: inv.status === 'paid' ? 'Tagihan sudah lunas.' : 'Tagihan dibatalkan.' }, 409);
-      const amt = int(b.amount), remaining = Number(inv.amount) - Number(inv.paid_amount);
-      if (!(amt > 0)) return d.json({ error: 'invalid', detail: 'Nominal pembayaran tidak valid' }, 422);
-      if (amt > remaining) return d.json({ error: 'exceeds', detail: `Nominal melebihi sisa tagihan (${remaining}).` }, 422);
-      const ref = d.clean(b.reference, 80) || null;
-      const pr = await d.sb(env, 'payments', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ invoice_id: id, provider: 'manual', external_reference: ref, amount: amt, recorded_by: me.id }) });
-      if (pr.status === 409) return d.json({ error: 'duplicate_reference', detail: 'Referensi pembayaran ini sudah dicatat (idempoten).' }, 409);
-      if (!pr.ok) return d.json({ error: 'db' }, 502);
-      // Total dihitung ulang dari seluruh pembayaran terkonfirmasi (bukan dari angka lama) agar aman bila dua admin mencatat bersamaan.
-      const ps = await q<Row>(env, d, `payments?invoice_id=eq.${id}&status=eq.confirmed&select=amount&limit=500`);
-      const paid = (ps || []).reduce((a, x) => a + Number(x.amount), 0), full = paid >= Number(inv.amount);
-      const upd = await first(await patch(`billing_invoices?id=eq.${id}&status=neq.paid`, { paid_amount: paid, status: full ? 'paid' : 'partially_paid', ...(full ? { paid_at: now.toISOString() } : {}) }));
-      if (!upd) return d.json({ error: 'conflict' }, 409);
-      let activated = false;
-      // Aktivasi/perpanjangan HANYA saat tagihan berpindah ke lunas (filter status=neq.paid di atas menjamin sekali saja).
-      if (full && inv.subscription_id) {
-        const s = (await q<Row>(env, d, `subscriptions?id=eq.${inv.subscription_id}&select=*&limit=1`))?.[0];
-        // Langganan yang ditangguhkan OTOMATIS (cron, alasan diawali "otomatis:") aktif kembali saat tagihan lunas; penangguhan manual admin tidak.
-        const autoSus = s?.status === 'suspended' && typeof s.suspended_reason === 'string' && s.suspended_reason.startsWith(AUTO);
-        if (s && (['pending', 'active', 'past_due', 'trialing'].includes(s.status) || autoSus)) {
-          let ps2: Date, pe2: Date;
-          const invEnd = inv.period_end ? new Date(`${inv.period_end}T00:00:00Z`) : null, invStart = inv.period_start ? new Date(`${inv.period_start}T00:00:00Z`) : null;
-          if (s.status === 'pending' || !s.period_end || !invEnd || invEnd <= now) { ps2 = now; pe2 = addMonths(now, 1); await patch(`billing_invoices?id=eq.${id}`, { period_start: ymd(ps2), period_end: ymd(pe2) }); } // tagihan pertama atau periode sudah lewat: mulai bulan baru dari sekarang
-          else { pe2 = new Date(Math.max(new Date(s.period_end).getTime(), invEnd.getTime())); ps2 = invStart && invStart > new Date(s.period_start || 0) ? invStart : new Date(s.period_start || now); }
-          await patch(`subscriptions?id=eq.${s.id}`, { status: 'active', suspended_reason: null, suspended_at: null, period_start: ps2.toISOString(), period_end: pe2.toISOString(), next_billing_at: pe2.toISOString() });
-          if (s.order_id) await patch(`orders?id=eq.${s.order_id}&status=eq.awaiting_payment`, { status: 'paid' });
-          activated = true;
-        }
-      }
-      await audit('pay', 'billing_invoices', id, `Rp${amt}${ref ? ' ref=' + ref : ''}${full ? ' lunas' : ' sebagian'}${activated ? ' → langganan aktif' : ''}`);
-      return d.json({ ok: true, status: full ? 'paid' : 'partially_paid', paid_amount: paid, activated });
+      const out = await recordPayment(env, d, inv, int(b.amount), d.clean(b.reference, 80) || null, me.id);
+      if (out.ok) await audit('pay', 'billing_invoices', id, out.note);
+      return out.res;
     }
     return d.json({ error: 'not_found' }, 404);
+  }
+
+  if (table === 'payment_proofs') {
+    if (M === 'GET' && !id) {
+      const res = await list(env, d, url, `payment_proofs?select=*,customer:customers(name,email,whatsapp),invoice:billing_invoices(invoice_no,amount,paid_amount,status)${eqEnum(url, 'status', ['pending', 'accepted', 'rejected'])}&order=created_at.desc`);
+      return res.ok ? res : d.json({ error: 'db', detail: 'Jalankan migration supabase/migrations/20261201_001_payment_proofs.sql' }, 500);
+    }
+    if (!id || !action) return d.json({ error: 'method' }, 405);
+    const p = (await q<Row>(env, d, `payment_proofs?id=eq.${id}&select=*,customer:customers(email),invoice:billing_invoices(*)&limit=1`))?.[0];
+    if (!p) return d.json({ error: 'not_found' }, 404);
+    if (M === 'GET' && action === 'file') {
+      const o = await env.MEDIA.get(p.object_key);
+      if (!o) return d.json({ error: 'not_found' }, 404);
+      return new Response(o.body, { headers: { 'Content-Type': p.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+    }
+    if (M !== 'POST' || !['accept', 'reject'].includes(action)) return d.json({ error: 'method' }, 405);
+    const b = await readJson(req, 2000) ?? {}, accept = action === 'accept', why = d.clean(b.note, 300);
+    if (!accept && why.length < 3) return d.json({ error: 'note_required', detail: 'Isi alasan penolakan (min. 3 karakter).' }, 422);
+    // Klaim dulu agar dua admin tidak memproses bukti yang sama.
+    const claimed = await update(env, d, `payment_proofs?id=eq.${id}&status=eq.pending`, { status: accept ? 'accepted' : 'rejected', admin_note: why || null, reviewed_by: me.id, reviewed_at: now.toISOString() });
+    if (!claimed) return d.json({ error: 'conflict', detail: 'Bukti sudah diproses.' }, 409);
+    let res = d.json({ ok: true }), detail = why;
+    if (accept) {
+      const out = await recordPayment(env, d, p.invoice, int(b.amount), `PROOF-${id}`, me.id);
+      if (!out.ok) { await update(env, d, `payment_proofs?id=eq.${id}`, { status: 'pending', reviewed_by: null, reviewed_at: null }); return out.res; }
+      res = out.res; detail = out.note || '';
+    }
+    await audit(action, 'payment_proofs', id, detail);
+    if (p.customer?.email) await sendMail(env, p.customer.email, `${accept ? 'Pembayaran diterima' : 'Bukti pembayaran ditolak'}: ${p.invoice.invoice_no}`,
+      accept ? 'Pembayaran diterima' : 'Bukti pembayaran perlu diperbaiki',
+      accept ? `Pembayaran ${rupiah(b.amount)} untuk ${p.invoice.invoice_no} sudah kami verifikasi.` : `Bukti untuk ${p.invoice.invoice_no} ditolak: ${why}. Silakan unggah ulang.`, 'Buka portal', `${originOf(req, env)}/portal/tagihan`);
+    return res;
   }
 
   if (table === 'usage') {

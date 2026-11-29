@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { get, post, errText, rp, tgl, fmtQty } from './api';
-import { METRICS, ORDER_STATUS, SUB_STATUS, INV_STATUS, USAGE_THRESHOLDS } from '../../../shared/billing';
+import { METRICS, ORDER_STATUS, SUB_STATUS, INV_STATUS, USAGE_THRESHOLDS, needsReview, INVOICE_DUE_DAYS } from '../../../shared/billing';
+import { PayPanel, Steps } from './Pay';
 
 type Row = Record<string, any>;
 // Memuat data sekali; menampilkan pesan galat yang jelas bila migration belum dijalankan / server bermasalah.
@@ -64,16 +65,17 @@ export function Dashboard({ name, go }: { name: string; go: (p: string) => void 
   );
 }
 
-export function Plans() {
+export function Plans({ go }: { go: (p: string) => void }) {
   const plans = useData<Row[]>('plans'), [sel, setSel] = useState<string | null>(null), [note, setNote] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   async function order(id: string) {
     setBusy(true); setErr(''); setMsg('');
-    try { await post('orders', { plan_id: id, notes: note }); setMsg('Pesanan terkirim. Kami akan meninjau dan menghubungi Anda; status bisa dilihat di menu Pesanan.'); setSel(null); setNote(''); }
+    try { const r = await post<{ invoice_id: string | null }>('orders', { plan_id: id, notes: note }); if (r.invoice_id) return go('/portal/tagihan'); setMsg('Pesanan terkirim. Kami akan meninjau dan menghubungi Anda; status bisa dilihat di menu Pesanan.'); setSel(null); setNote(''); }
     catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   }
   return (
     <>
       <h1>Paket layanan</h1>
+      <Steps now={1} />
       {msg && <p className="pt-note">{msg}</p>}{err && <p className="pt-err">{err}</p>}
       <Load err={plans.err} ok={!!plans.d}>
         <div className="pt-grid">{(plans.d || []).map(p => (
@@ -81,47 +83,71 @@ export function Plans() {
             <b>{p.name}</b><p className="pt-price">{priceText(p)}</p><p className="pt-sub">{p.description}</p>
             {Object.keys(p.limits || {}).filter(k => METRICS[k]).length > 0 && <ul>{Object.keys(p.limits).filter(k => METRICS[k]).map(k => <li key={k}>Target {METRICS[k].label.toLowerCase()}: {fmtQty(p.limits[k], METRICS[k].unit)}/bulan</li>)}</ul>}
             {sel === p.id ? <>
+              <p className="pt-sm">{needsReview(p) ? 'Harga paket ini kami konfirmasi dulu. Tagihan terbit setelah pesanan disetujui.' : `Tagihan ${rp(p.price_monthly)} langsung terbit, jatuh tempo ${INVOICE_DUE_DAYS} hari. Pembayaran lewat transfer bank.`}</p>
               <label>Catatan (opsional)<textarea rows={3} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
-              <button className="btn btn-blue" disabled={busy} onClick={() => order(p.id)}>{busy ? 'Mengirim…' : 'Kirim pesanan'}</button>{' '}
+              <button className="btn btn-blue" disabled={busy} onClick={() => order(p.id)}>{busy ? 'Mengirim…' : needsReview(p) ? 'Kirim pesanan' : 'Pesan dan lihat tagihan'}</button>{' '}
               <button className="btn" onClick={() => setSel(null)}>Batal</button>
             </> : <button className="btn btn-blue" onClick={() => { setSel(p.id); setMsg(''); setErr(''); }}>Pesan paket</button>}
           </div>))}</div>
-        <p className="pt-sm">Harga final dikonfirmasi saat pesanan disetujui. Aktivasi dilakukan setelah pembayaran diverifikasi. Pembayaran tidak otomatis ditagih.</p>
+        <p className="pt-sm">Harga "mulai dari" dan penawaran khusus dikonfirmasi admin. Aktivasi dilakukan setelah pembayaran diverifikasi. Pembayaran tidak otomatis ditagih.</p>
       </Load>
     </>
   );
 }
 
-export function Orders() {
-  const o = useData<Row[]>('orders');
+export function Orders({ go }: { go: (p: string) => void }) {
+  const o = useData<Row[]>('orders'), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  async function cancel(id: string) {
+    if (!confirm('Batalkan pesanan ini?')) return;
+    setBusy(true); setErr('');
+    try { await post(`orders/${id}/cancel`, {}); o.reload(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  }
   return (
     <>
       <h1>Pesanan</h1>
+      {err && <p className="pt-err" role="alert">{err}</p>}
       <Load err={o.err} ok={!!o.d}>
         {o.d && o.d.length ? o.d.map(x => (
           <div className="pt-card" key={x.id}>
             <div className="pt-row"><b>{x.plan?.name}</b><Chip tone={tone(x.status)}>{ORDER_STATUS[x.status] || x.status}</Chip></div>
             <p className="pt-sub">{rp(x.amount)} · diajukan {tgl(x.requested_at)}</p>
             {x.admin_notes && <p className="pt-sm">Catatan kami: {x.admin_notes}</p>}
+            {['pending_review', 'awaiting_payment'].includes(x.status) && <div className="pt-actions">
+              {x.status === 'awaiting_payment' && <button className="btn btn-blue" onClick={() => go('/portal/tagihan')}>Bayar</button>}
+              <button className="btn" disabled={busy} onClick={() => cancel(x.id)}>Batalkan pesanan</button>
+            </div>}
           </div>)) : <p className="pt-sub">Belum ada pesanan.</p>}
       </Load>
     </>
   );
 }
 
-export function Invoices() {
-  const i = useData<Row[]>('invoices');
+export function Invoices({ name }: { name: string }) {
+  const i = useData<Row[]>('invoices'), [open, setOpen] = useState<string | null>(null);
+  const payable = (x: Row) => ['issued', 'partially_paid', 'overdue'].includes(x.status);
+  const last = (x: Row): Row | undefined => [...((x.proofs || []) as Row[])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  const first = (i.d || []).find(payable);
+  // Tagihan belum lunas teratas langsung terbuka; '' = ditutup pelanggan.
+  const shown = open ?? first?.id;
   return (
     <>
       <h1>Tagihan</h1>
-      <p className="pt-sm">Pembayaran dilakukan manual (transfer) sesuai instruksi dari tim kami, lalu diverifikasi admin. <a href="/#contact">Hubungi kami</a> bila perlu instruksi pembayaran.</p>
+      {first && <Steps now={last(first)?.status === 'pending' ? 3 : 2} />}
       <Load err={i.err} ok={!!i.d}>
-        {i.d && i.d.length ? i.d.map(x => (
-          <div className="pt-card" key={x.id}>
-            <div className="pt-row"><b>{x.invoice_no}</b><Chip tone={tone(x.status)}>{INV_STATUS[x.status] || x.status}</Chip></div>
-            <p className="pt-sub">{rp(x.amount)}{Number(x.paid_amount) ? ` · dibayar ${rp(x.paid_amount)}` : ''}</p>
-            <p className="pt-sm">Jatuh tempo {tgl(x.due_at)}{x.period_start ? ` · periode ${tgl(x.period_start)} – ${tgl(x.period_end)}` : ''}{x.paid_at ? ` · lunas ${tgl(x.paid_at)}` : ''}</p>
-          </div>)) : <p className="pt-sub">Belum ada tagihan.</p>}
+        {i.d && i.d.length ? i.d.map(x => {
+          const p = last(x), waiting = payable(x) && p?.status === 'pending';
+          return (
+            <div className="pt-card" key={x.id}>
+              <div className="pt-row"><b>{x.invoice_no}</b><Chip tone={waiting ? 'warn' : tone(x.status)}>{waiting ? 'Bukti sedang diperiksa' : INV_STATUS[x.status] || x.status}</Chip></div>
+              <p className="pt-sub">{rp(x.amount)}{Number(x.paid_amount) ? ` · dibayar ${rp(x.paid_amount)}` : ''}</p>
+              <p className="pt-sm">Jatuh tempo {tgl(x.due_at)}{x.period_start ? ` · periode ${tgl(x.period_start)} – ${tgl(x.period_end)}` : ''}{x.paid_at ? ` · lunas ${tgl(x.paid_at)}` : ''}</p>
+              {waiting && <p className="pt-note">Bukti sudah kami terima. Layanan aktif setelah pembayaran diverifikasi admin.</p>}
+              {payable(x) && !waiting && <>
+                <button className="btn" aria-expanded={shown === x.id} onClick={() => setOpen(shown === x.id ? '' : x.id)}>{shown === x.id ? 'Tutup cara bayar' : 'Bayar tagihan'}</button>
+                {shown === x.id && <PayPanel inv={x} name={name} rejected={p?.status === 'rejected' ? p.admin_note : undefined} onSent={i.reload} />}
+              </>}
+            </div>);
+        }) : <p className="pt-sub">Belum ada tagihan. <a href="/portal/paket">Pilih paket</a></p>}
       </Load>
     </>
   );
