@@ -1179,3 +1179,37 @@ button:focus-visible, a:focus-visible {
 .foot .foot-bottom{flex:0 0 100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:8px;padding-top:24px;border-top:1px solid rgba(255,255,255,.06)}
 .foot .foot-bottom .credit{flex:none;margin:0;padding:0;border:0}
 @media(max-width:640px){.foot .foot-bottom{flex-direction:column;align-items:flex-start}}
+
+/* Halaman /cara-kerja: alur, paket & hosting, biaya (infografis + penjelasan). Memakai token & gaya kartu halaman katalog. */
+.ck-sum{list-style:none;padding:0;margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.ck-sum a{display:flex;flex-direction:column;gap:4px;height:100%;padding:16px 18px;border:1px solid #d6e8f5;border-radius:16px;background:linear-gradient(135deg,#f4faff,#fff);transition:transform .2s,box-shadow .2s,border-color .2s}
+.ck-sum a:hover{transform:translateY(-3px);border-color:#b9d6ea;box-shadow:0 2px 4px rgba(15,23,42,.04),0 26px 48px -26px rgba(3,105,161,.42)}
+.ck-sum b{font:500 clamp(20px,2.6vw,25px) var(--head);letter-spacing:-.02em;color:var(--blue)}.ck-sum span{font-size:14.5px;color:var(--dim)}
+.doc.wide h2[id]{scroll-margin-top:96px}
+.ck-h3{font-size:20px;margin:34px 0 4px}
+.ck-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:34px;align-items:start;margin:26px 0 8px}
+.ck-fig{margin:0;position:sticky;top:96px}
+.ck-img svg{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 18px 44px -24px rgba(8,11,20,.55)}
+.ck-fig figcaption{margin-top:12px;font-size:13.5px;line-height:1.55;color:var(--dim)}.ck-fig figcaption a{color:var(--blue);white-space:nowrap}
+.ck-side>p{max-width:62ch;margin-bottom:1em}
+.ck-side .kt-pay{margin-top:14px}.ck-side .kt-pay div{min-width:120px;flex:1 1 0}
+.ck-steps{list-style:none;padding:0;display:grid;gap:12px}
+.ck-steps li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid #e4e8ef;border-radius:16px;background:#fff}
+.ck-steps i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#4755f6;color:#fff;font:500 14px var(--mono);font-style:normal}
+.ck-steps li:nth-child(n+3):nth-child(-n+5) i{background:var(--orange)}
+.ck-steps h3{margin:0 0 4px;font-size:18px}.ck-steps p{font-size:14.5px;color:var(--dim)}
+.ck-cost{list-style:none;padding:0;display:grid;gap:12px}
+.ck-cost li{padding:16px 18px;border:1px solid #d6e8f5;border-radius:16px;background:linear-gradient(135deg,#f4faff,#fff)}
+.ck-cost .ck-tag{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--blue);border:1px solid #b9d6ea;border-radius:6px;padding:6px 8px}
+.ck-cost h3{margin:10px 0 4px;font-size:20px}.ck-cost p{font-size:14.5px;color:var(--dim)}
+.ck-promo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0 16px}
+.ck-promo div{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid #e4e8ef;border-radius:16px;background:#fff}
+.ck-promo div.on{border-color:var(--sky);background:linear-gradient(135deg,#f4faff,#fff)}
+.ck-promo b{font:500 28px var(--head);letter-spacing:-.03em;color:var(--blue)}.ck-promo div:not(.on) b{color:var(--orange)}
+.ck-promo span{font-weight:600}.ck-promo small{color:var(--dim);font-size:13.5px}
+@media(max-width:860px){
+  .ck-split{grid-template-columns:minmax(0,1fr);gap:20px}
+  .ck-fig{position:static}
+  .ck-img svg{border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){.ck-sum a{transition:none}}

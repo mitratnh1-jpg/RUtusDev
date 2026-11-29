@@ -35,7 +35,7 @@ function Mark() {
 function Nav() {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
-  const links: [string, string][] = [['#work', 'Karya'], ['#process', 'Proses'], ['#technology', 'Teknologi'], ['#packages', 'Paket'], ['#articles', 'Artikel'], ['#contact', 'Kontak']];
+  const links: [string, string][] = [['/cara-kerja', 'Cara kerja'], ['#work', 'Karya'], ['#process', 'Proses'], ['#technology', 'Teknologi'], ['#packages', 'Paket'], ['#articles', 'Artikel'], ['#contact', 'Kontak']];
   const [dd, setDd] = useState(false);  // menu "Katalog layanan"
   useEffect(() => {
     if (!dd) return;
@@ -366,7 +366,7 @@ function Packages() {
         <div className="pkg" key={P.n}><p className="price">{P.pr}</p><p>{P.d}</p></div>
         <div className="row"><a className="btn btn-blue" href="#contact" onClick={() => pickService('paket-' + P.n.toLowerCase())}>Pilih paket {P.n}</a><a className="btn btn-ghost" href={P.href}>Lihat rincian harga</a></div>
         <p className="chips pk-rec" aria-label="Biaya berulang opsional">{RECURRING.map(r => <span key={r}>{r}</span>)}</p>
-        <p className="small">Estimasi awal dalam Rupiah. Harga final mengikuti analisis kebutuhan, konten, integrasi, dan kompleksitas. <a href="/layanan">Katalog lengkap</a></p>
+        <p className="small">Estimasi awal dalam Rupiah. Harga final mengikuti analisis kebutuhan, konten, integrasi, dan kompleksitas. <a href="/layanan">Katalog lengkap</a> · <a href="/cara-kerja">Cara kerja &amp; alur biaya</a></p>
       </div>
     </section>
   );
@@ -532,7 +532,7 @@ export default function App() {
           <ul className="foot-contact" aria-label="Kontak">{contactLinks(wa, email).map(c => (
             <li key={c.key}><a href={c.href} {...(c.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CONTACT_ICON[c.key] }} /><span><small>{c.label}</small>{c.text}</span></a></li>))}</ul>
           {/* Satu tautan ke hub /jasa: halaman itu menautkan semua wilayah & layanan (SEO), landing tetap bersih */}
-          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/jasa">Semua layanan &amp; wilayah</a></nav>
+          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Semua layanan &amp; wilayah</a></nav>
           <div className="foot-bottom">
             <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
           <div className="credit" aria-label="Developed by @hndx07">
