@@ -1,124 +1,108 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as RKE, type MouseEvent as RME, type PointerEvent as RPE } from 'react';
+import { useState } from 'react';
 import Reveal from './Reveal';
-import { reducedMotion } from './scroll';
-import { KATALOG, KATALOG_NOTE, ICON_SVG } from '../../shared/katalog';
+import { KATALOG, KATALOG_NOTE, ICON_SVG, KEBUTUHAN, PROMO_SHORT, needView, type KCat } from '../../shared/katalog';
+import { pickService } from './formPick';
 
-const N = KATALOG.length;
+// Satu pintu "Layanan & harga" (menggantikan carousel Katalog + tab Paket Mulai/Studio/Custom).
+// Urutan: (1) pemilih "usaha saya butuh apa?", (2) pembuatan, (3) setelah live, (4) jaminan & ketentuan (bukan harga, dipisah dari kartu harga).
+// Harga promo dan harga normal selalu tampil berdampingan. Semua angka berasal dari shared/katalog.ts.
 
-export default function Catalog() {
-  const track = useRef<HTMLUListElement>(null);
-  const [pos, setPos] = useState(0);            // 0..1 posisi geser, untuk bilah progres
-  const [idx, setIdx] = useState(0);            // kartu paling dekat pusat
-  const [shown, setShown] = useState(false);    // animasi masuk berjalan sekali
-  const drag = useRef({ id: -1, x: 0, left: 0, moved: false });
-  const raf = useRef(0);
+const Ico = ({ k, cls }: { k: string; cls: string }) => (
+  <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={cls === 'kc-wm' ? 1.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON_SVG[k] }} />
+);
 
-  // Hitung "fokus" tiap kartu (1 = tepat di tengah): kartu tengah sedikit lebih besar dan jelas, tepi mengecil lembut.
-  const update = useCallback(() => {
-    const el = track.current; if (!el) return;
-    const mid = el.scrollLeft + el.clientWidth / 2, kids = Array.from(el.children) as HTMLElement[];
-    kids.forEach(k => {
-      const d = Math.abs(k.offsetLeft + k.offsetWidth / 2 - mid), f = Math.max(0, 1 - d / (el.clientWidth * 0.62));
-      k.style.setProperty('--f', f.toFixed(3));
-    });
-    // Indeks = kartu yang sejajar tepi kiri; di ujung kanan selalu kartu terakhir.
-    const max = el.scrollWidth - el.clientWidth, step = kids.length > 1 ? (kids[1] as HTMLElement).offsetLeft - (kids[0] as HTMLElement).offsetLeft : 1;
-    setIdx(el.scrollLeft >= max - 2 ? kids.length - 1 : Math.min(kids.length - 1, Math.round(el.scrollLeft / Math.max(1, step))));
-    setPos(el.scrollLeft / Math.max(1, max));
-  }, []);
-  const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(update); };
-
-  useEffect(() => {
-    update();
-    const el = track.current!;
-    const ro = 'ResizeObserver' in window ? new ResizeObserver(update) : null; ro?.observe(el);
-    if (reducedMotion() || !('IntersectionObserver' in window)) { setShown(true); return () => ro?.disconnect(); }
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setShown(true); io.disconnect(); } }, { threshold: 0.15 });
-    io.observe(el);
-    return () => { io.disconnect(); ro?.disconnect(); cancelAnimationFrame(raf.current); };
-  }, [update]);
-
-  const go = (d: number) => {
-    const el = track.current; if (!el) return;
-    const kids = el.children, to = Math.max(0, Math.min(N - 1, idx + d)), k = kids[to] as HTMLElement;
-    el.scrollTo({ left: k.offsetLeft - 20, behavior: reducedMotion() ? 'auto' : 'smooth' });
-  };
-
-  // Seret dengan mouse (sentuhan memakai geser bawaan browser). Klik setelah menyeret dibatalkan agar tidak membuka tautan.
-  const down = (e: RPE<HTMLUListElement>) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    const el = track.current!; drag.current = { id: e.pointerId, x: e.clientX, left: el.scrollLeft, moved: false };
-  };
-  const move = (e: RPE<HTMLUListElement>) => {
-    const d = drag.current, el = track.current!; if (d.id !== e.pointerId) return;
-    const dx = e.clientX - d.x;
-    if (!d.moved && Math.abs(dx) > 6) { d.moved = true; el.setPointerCapture(e.pointerId); el.classList.add('is-drag'); }
-    if (d.moved) el.scrollLeft = d.left - dx;
-  };
-  const up = (e: RPE<HTMLUListElement>) => {
-    const d = drag.current; if (d.id !== e.pointerId) return; d.id = -1;
-    track.current!.classList.remove('is-drag');
-    if (d.moved) setTimeout(() => { d.moved = false; }, 0);
-  };
-  const noClickAfterDrag = (e: RME) => { if (drag.current.moved) { e.preventDefault(); e.stopPropagation(); } };
-
-  // Efek kartu: miring mengikuti kursor + cahaya sorot. Hanya untuk mouse; layar sentuh memakai efek tekan.
-  const tilt = (e: RPE<HTMLElement>) => {
-    if (e.pointerType !== 'mouse' || reducedMotion() || drag.current.moved) return;
-    const c = e.currentTarget, r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    c.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`); c.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-    c.style.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`); c.style.setProperty('--ry', `${((x - 0.5) * 9).toFixed(2)}deg`);
-  };
-  const rest = (e: RPE<HTMLElement>) => { const c = e.currentTarget; c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); };
-
-  const onKey = (e: RKE) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
-  };
-
+function Tile({ k }: { k: KCat }) {
   return (
-    <div className="kat" id="catalog">
-      <div className="wrap">
-        <Reveal>
-          <p className="pill">Katalog layanan &amp; estimasi harga</p>
-          <h2><b>Pilih layanan, lihat estimasinya.</b> <span>Transparan sejak awal.</span></h2>
-          <p className="lead dim">Biaya pengembangan satu kali, domain, cloud/server, dan pemeliharaan dipisahkan, jadi Anda hanya membayar yang benar-benar dibutuhkan. Geser kartu, lalu buka halaman rinciannya.</p>
-        </Reveal>
-        <div className="kat-ctrl">
-          <span className="kat-count" aria-live="polite"><b>{String(idx + 1).padStart(2, '0')}</b> / {String(N).padStart(2, '0')}</span>
-          <div className="kat-prog" aria-hidden="true"><i style={{ transform: `scaleX(${Math.max(0.1, pos)})` }} /></div>
-          <button type="button" aria-label="Kartu sebelumnya" onClick={() => go(-1)} disabled={idx === 0}>←</button>
-          <button type="button" aria-label="Kartu berikutnya" onClick={() => go(1)} disabled={idx === N - 1}>→</button>
-        </div>
-      </div>
+    <li className="lh-li">
+      <a className="kc" href={`/layanan/${k.slug}`} aria-label={`${k.short}. ${k.headNormal ? `Promo ${k.headline}, normal ${k.headNormal}` : k.headline}. Lihat detail`}>
+        <Ico k={k.icon} cls="kc-wm" />
+        <span className="kc-top"><span className="kc-ico" aria-hidden="true"><Ico k={k.icon} cls="" /></span><span className="kc-no">{k.no}</span></span>
+        <h4>{k.short}</h4>
+        {k.headNormal
+          ? <span className="kc-pn"><span className="kc-price"><small>Promo</small>{k.headline}</span><span className="kc-norm"><small>Normal</small>{k.headNormal}</span></span>
+          : <span className="kc-pn"><span className="kc-price">{k.headline}</span></span>}
+        <span className="kc-sum">{k.summary}</span>
+        <span className="kc-go">Lihat detail &amp; perbandingan <i aria-hidden="true">→</i></span>
+      </a>
+    </li>
+  );
+}
 
-      <ul className={'kat-track wrap' + (shown ? ' in' : '')} ref={track} tabIndex={0} aria-label="Daftar layanan, geser ke samping"
-        onScroll={onScroll} onKeyDown={onKey} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={noClickAfterDrag}>
-        {KATALOG.map((k, i) => (
-          <li className="kcard" key={k.slug} style={{ '--i': i } as CSSProperties}>
-            <a className="kc" href={`/layanan/${k.slug}`} draggable={false} onPointerMove={tilt} onPointerLeave={rest} aria-label={`${k.short}: ${k.headline}. Lihat detail`}>
-              <span className="kc-glow" aria-hidden="true" />
-              <svg className="kc-wm" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON_SVG[k.icon] }} />
-              <span className="kc-top">
-                <span className="kc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON_SVG[k.icon] }} /></span>
-                <span className="kc-no">{k.no}</span>
-              </span>
-              <h3>{k.short}</h3>
-              <span className="kc-price">{k.headline}</span>
-              <span className="kc-sum">{k.summary}</span>
-              <ul className="kc-pts">{k.points.map(p => <li key={p}>{p}</li>)}</ul>
-              <span className="kc-go">Lihat detail <i aria-hidden="true">→</i></span>
-            </a>
-          </li>
+function Picker() {
+  const [sel, setSel] = useState('');
+  const v = KEBUTUHAN.find(n => n.id === sel);
+  const r = v ? needView(v) : null;
+  return (
+    <div className="lh-pick">
+      <fieldset className="lh-opts">
+        <legend>Usaha saya butuh apa?</legend>
+        {KEBUTUHAN.map(n => (
+          <label key={n.id} className={'lh-opt' + (sel === n.id ? ' on' : '')}>
+            <input type="radio" name="kebutuhan" value={n.id} checked={sel === n.id} onChange={() => setSel(n.id)} />
+            <span>{n.q}</span>
+          </label>
         ))}
-      </ul>
-
-      <div className="wrap">
-        <div className="kat-dots" role="presentation">
-          {KATALOG.map((k, i) => <button type="button" key={k.slug} className={i === idx ? 'on' : ''} aria-label={`Ke kartu ${i + 1}: ${k.short}`} onClick={() => go(i - idx)} />)}
-        </div>
-        <p className="small kat-note">{KATALOG_NOTE}</p>
-        <p className="links"><a href="/layanan">Lihat semua layanan &amp; harga <i>→</i></a><a href="#contact">Minta penawaran <i>→</i></a></p>
+        <p className="lh-unsure">Belum yakin? <a href="#contact" onClick={() => pickService('konsultasi')}>Ceritakan kebutuhan Anda</a> dan kami bantu memilih.</p>
+      </fieldset>
+      <div className="lh-res" aria-live="polite">
+        {r ? (
+          <>
+            <p className="lh-k">Yang cocok untuk Anda</p>
+            <h3>{r.cat.short}</h3>
+            <p className="lh-why">{r.need.why}</p>
+            <p className="lh-k">Mulai dari paket <b>{r.item.n}</b></p>
+            <div className={'lh-prices' + (r.normal ? '' : ' one')}>
+              <div><small>{r.normal ? 'Promo' : 'Tarif'}</small><b>{r.promo}</b></div>
+              {r.normal && <div><small>Normal</small><b>{r.normal}</b></div>}
+            </div>
+            {r.hosting && <p className="lh-host">Hosting minimum: {r.hosting}</p>}
+            <div className="lh-act">
+              <a className="btn btn-white" href="#contact" onClick={() => pickService(r.cat.slug)}>Pilih ini di formulir</a>
+              <a className="btn btn-ghost" href={`/layanan/${r.cat.slug}`}>Bandingkan paket</a>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="lh-k">Rekomendasi</p>
+            <h3>Pilih situasi yang paling mirip</h3>
+            <p className="lh-why">Kami tunjukkan jenis layanan, paket awal, harga promo dan harga normalnya, serta hosting yang dibutuhkan.</p>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function Catalog() {
+  const grp = (g: KCat['group']) => KATALOG.filter(k => k.group === g);
+  return (
+    <section className="light kat" id="layanan" data-nav="light">
+      <span id="catalog" aria-hidden="true" /><span id="packages" aria-hidden="true" />
+      <div className="wrap">
+        <Reveal>
+          <p className="pill">Layanan &amp; harga</p>
+          <h2><b>Pilih sesuai kebutuhan usaha Anda.</b> <span>Harga promo dan normal terlihat sejak awal.</span></h2>
+          <p className="lead dim">Biaya pembuatan, domain, hosting/cloud, dan pemeliharaan dipisahkan, jadi Anda hanya membayar yang benar-benar dibutuhkan.</p>
+        </Reveal>
+
+        <Picker />
+
+        <aside className="kt-note lh-note"><span aria-hidden="true">i</span><p><b>Cara membaca harga.</b> {PROMO_SHORT} Harga final selalu tertulis di penawaran.</p></aside>
+
+        <h3 className="lh-h">Pembuatan website &amp; aplikasi</h3>
+        <ul className="lh-grid">{grp('buat').map(k => <Tile key={k.slug} k={k} />)}</ul>
+
+        <h3 className="lh-h">Setelah website live</h3>
+        <ul className="lh-grid lh-grid-3">{grp('setelah').map(k => <Tile key={k.slug} k={k} />)}</ul>
+
+        <h3 className="lh-h">Jaminan &amp; ketentuan <small>bukan daftar harga</small></h3>
+        <ul className="lh-trust">{grp('jaminan').map(k => (
+          <li key={k.slug}><a href={`/layanan/${k.slug}`}><span className="lh-t-ico" aria-hidden="true"><Ico k={k.icon} cls="" /></span><span><b>{k.short}</b><small>{k.headline}</small></span><i aria-hidden="true">→</i></a></li>
+        ))}</ul>
+
+        <p className="small kat-note">{KATALOG_NOTE}</p>
+        <p className="links"><a href="/layanan">Lihat semua layanan &amp; tabel perbandingan <i>→</i></a><a href="/cara-kerja">Cara kerja &amp; alur biaya <i>→</i></a><a href="#contact">Minta penawaran <i>→</i></a></p>
+      </div>
+    </section>
   );
 }

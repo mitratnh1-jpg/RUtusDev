@@ -8,9 +8,8 @@ import Catalog from './Catalog';
 import { onScrollFrame, clamp, reducedMotion } from './scroll';
 import { useContentState } from './useContent';
 import { imgProps } from './media';
-import { PACKAGES, RECURRING, STEPS } from '../../shared/siteFacts';
-import { KATALOG, ICON_SVG } from '../../shared/katalog';
-import { pickService } from './formPick';
+import { STEPS } from '../../shared/siteFacts';
+import { KATALOG, ICON_SVG, promoHint } from '../../shared/katalog';
 import { PANDUAN_PATH, PANDUAN_TITLE, PANDUAN_DATE, PANDUAN_COVER } from '../../shared/panduanMeta';
 import { CARA_PATH, CARA_TITLE, CARA_DATE, CARA_COVER } from '../../shared/caraKerjaMeta';
 import { NAV_REGIONS, NAV_OFFERS } from '../../shared/seoNav';
@@ -40,12 +39,12 @@ type SItem = { t: string; d?: string; h: string; g: string; k?: string };
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const STATIC_SEARCH: SItem[] = [
   { t: 'Cara kerja & sistem layanan', d: 'Alur pemesanan, paket, hosting, biaya, jaminan', h: CARA_PATH, g: 'Halaman', k: 'proses alur biaya' },
-  { t: 'Katalog layanan & harga', d: 'Daftar paket dan estimasi harga', h: '/layanan', g: 'Halaman', k: 'harga biaya tarif' },
+  { t: 'Layanan & harga', d: 'Pilih sesuai kebutuhan; harga promo dan normal', h: '/layanan', g: 'Halaman', k: 'harga biaya tarif katalog paket promo normal' },
   { t: 'Semua layanan & wilayah', d: 'Jasa website per wilayah Jawa Tengah', h: '/jasa', g: 'Halaman' },
   { t: 'Booking konsultasi', d: 'Jadwalkan konsultasi', h: '/booking', g: 'Halaman', k: 'jadwal kontak' },
   { t: 'Portal pelanggan', d: 'Masuk, tagihan, langganan, pemakaian', h: '/portal', g: 'Halaman', k: 'login masuk akun konsumen' },
-  ...([['#work', 'Karya', 'Proyek yang sudah kami bangun'], ['#process', 'Proses', 'Tahapan pengerjaan'], ['#technology', 'Teknologi', 'Stack yang kami gunakan'], ['#packages', 'Paket', 'Paket dan estimasi harga'], ['#articles', 'Artikel', 'Tulisan dan panduan'], ['#contact', 'Kontak', 'Hubungi kami lewat WhatsApp atau email']] as const).map(([h, t, d]) => ({ t, d, h, g: 'Bagian halaman' })),
-  ...KATALOG.map(k => ({ t: k.short, d: k.headline, h: `/layanan/${k.slug}`, g: 'Katalog', k: k.title + ' ' + k.summary + ' ' + k.groups.flatMap(gr => gr.items.map(i => i.n)).join(' ') })),
+  ...([['#work', 'Karya', 'Proyek yang sudah kami bangun'], ['#process', 'Proses', 'Tahapan pengerjaan'], ['#technology', 'Teknologi', 'Stack yang kami gunakan'], ['#layanan', 'Layanan & harga', 'Pilih layanan; harga promo dan normal'], ['#articles', 'Artikel', 'Tulisan dan panduan'], ['#contact', 'Kontak', 'Hubungi kami lewat WhatsApp atau email']] as const).map(([h, t, d]) => ({ t, d, h, g: 'Bagian halaman' })),
+  ...KATALOG.map(k => ({ t: k.short, d: promoHint(k), h: `/layanan/${k.slug}`, g: 'Layanan', k: k.title + ' ' + k.summary + ' ' + k.groups.flatMap(gr => gr.items.map(i => i.n)).join(' ') })),
   ...NAV_OFFERS.map(([sl, l]) => ({ t: l, h: `/jasa/${sl}`, g: 'Layanan' })),
   ...NAV_REGIONS.map(([sl, n]) => ({ t: `Jasa website ${n}`, h: `/jasa/${sl}`, g: 'Wilayah' })),
 ];
@@ -88,11 +87,11 @@ function SearchResults({ q, results }: { q: string; results: SItem[] }) {
 function Nav({ c }: { c: Content | null }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
-  const [dd, setDd] = useState(false);  // menu "Katalog layanan" (dropdown desktop / akordeon seluler)
+  const [dd, setDd] = useState(false);  // menu "Layanan & harga" (dropdown desktop / akordeon seluler)
   const [sr, setSr] = useState(false);  // panel pencarian desktop
   const [q, setQ] = useState('');
   const mInput = useRef<HTMLInputElement>(null), dInput = useRef<HTMLInputElement>(null);
-  const links: [string, string][] = [['/cara-kerja', 'Cara kerja'], ['#work', 'Karya'], ['#process', 'Proses'], ['#technology', 'Teknologi'], ['#packages', 'Paket'], ['#articles', 'Artikel'], ['#contact', 'Kontak']];
+  const links: [string, string][] = [['/cara-kerja', 'Cara kerja'], ['#work', 'Karya'], ['#process', 'Proses'], ['#technology', 'Teknologi'], ['#articles', 'Artikel'], ['#contact', 'Kontak']];
   const index = useMemo(() => {
     const dyn: SItem[] = [];
     for (const a of c?.articles ?? []) { const h = a.href || (a.slug && SLUG.test(a.slug) ? `/articles/${a.slug}` : ''); if (h) dyn.push({ t: a.title, d: a.excerpt, h, g: 'Artikel' }); }
@@ -139,15 +138,16 @@ function Nav({ c }: { c: Content | null }) {
         </div>
         {!searching && <>
           <div className={'nav-dd' + (dd ? ' open' : '')}>
-            <button type="button" className="nav-dd-btn" aria-haspopup="true" aria-expanded={dd} onClick={e => { e.stopPropagation(); setDd(v => !v); setSr(false); }}>Katalog layanan<i aria-hidden="true" /></button>
+            <button type="button" className="nav-dd-btn" aria-haspopup="true" aria-expanded={dd} onClick={e => { e.stopPropagation(); setDd(v => !v); setSr(false); }}>Layanan &amp; harga<i aria-hidden="true" /></button>
             <div className="nav-dd-menu"><div className="nav-dd-panel">
               {KATALOG.filter(k => k.kind === 'price').map(k => (
                 <a key={k.slug} href={`/layanan/${k.slug}`}>
                   <span className="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICON_SVG[k.icon] }} /></span>
-                  <span><b>{k.short}</b><small>{k.headline}</small></span>
+                  <span><b>{k.short}</b><small>{promoHint(k)}</small></span>
                 </a>
               ))}
-              <a className="nav-dd-all" href="/layanan">Lihat semua katalog &amp; harga →</a>
+              <a className="nav-dd-all" href="#layanan" onClick={closeAll}>Bantu saya memilih ↓</a>
+              <a className="nav-dd-all" href="/layanan">Lihat semua layanan &amp; harga →</a>
             </div></div>
           </div>
           {links.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
@@ -307,7 +307,7 @@ function Services({ items, loading }: { items: Service[]; loading?: boolean }) {
               <Deck variant="web" />
               <h3>Website &amp; landing page</h3>
               <p>Company profile dan landing page cepat, responsif, dan siap SEO dengan CMS yang bisa Anda kelola sendiri.</p>
-              <p className="links"><a href="#packages">Lihat paket <i>→</i></a><a href="#contact">Minta penawaran <i>→</i></a></p>
+              <p className="links"><a href="#layanan">Lihat layanan &amp; harga <i>→</i></a><a href="#contact">Minta penawaran <i>→</i></a></p>
             </article>
             <article className="cell">
               <Deck variant="app" />
@@ -318,7 +318,6 @@ function Services({ items, loading }: { items: Service[]; loading?: boolean }) {
           </>)}
         </div>
       </div>
-      <Catalog />
     </section>
   );
 }
@@ -481,26 +480,6 @@ function Technology() {
   );
 }
 
-function Packages() {
-  const [pk, setPk] = useState(0);  // awal: Mulai
-  const P = PACKAGES[pk];
-  return (
-    <section className="light sub pk" id="packages" data-nav="light">
-      <div className="wrap">
-        <p className="pill">Paket</p>
-        <h2><b>Pilih paket sesuai kebutuhan.</b><br /><span>Bisa disesuaikan setelah diskusi.</span></h2>
-        <div className="seg" role="tablist">
-          {PACKAGES.map((x, i) => <button key={x.n} role="tab" aria-selected={i === pk} className={i === pk ? 'on' : ''} onClick={() => setPk(i)}>{x.n}</button>)}
-        </div>
-        <div className="pkg" key={P.n}><p className="price">{P.pr}</p><p>{P.d}</p></div>
-        <div className="row"><a className="btn btn-blue" href="#contact" onClick={() => pickService('paket-' + P.n.toLowerCase())}>Pilih paket {P.n}</a><a className="btn btn-ghost" href={P.href}>Lihat rincian harga</a></div>
-        <p className="chips pk-rec" aria-label="Biaya berulang opsional">{RECURRING.map(r => <span key={r}>{r}</span>)}</p>
-        <p className="small">Estimasi awal dalam Rupiah. Harga final mengikuti analisis kebutuhan, konten, integrasi, dan kompleksitas. <a href="/layanan">Katalog lengkap</a> · <a href="/cara-kerja">Cara kerja &amp; alur biaya</a></p>
-      </div>
-    </section>
-  );
-}
-
 function Clients({ items }: { items: Client[] }) {
   const list = items.filter(c => c.logo_key && COVER.test(c.logo_key));
   if (!list.length) return null;
@@ -644,6 +623,7 @@ export default function App() {
       <Nav c={c} />
       <main id="top">
         <Hero h={h} />
+        <Catalog />
         <Services items={c?.services ?? []} loading={loading} />
         <Work items={c?.projects ?? []} loading={loading} />
         <Trust t={testi} stats={s?.stats} />
@@ -651,7 +631,6 @@ export default function App() {
         <Clients items={c?.clients ?? []} />
         <Process />
         <Technology />
-        <Packages />
         <Articles items={c?.articles ?? []} loading={loading} />
         <Defer wa={wa} email={email} />
       </main>
@@ -661,7 +640,7 @@ export default function App() {
           <ul className="foot-contact" aria-label="Kontak">{contactLinks(wa, email).map(c => (
             <li key={c.key}><a href={c.href} {...(c.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CONTACT_ICON[c.key] }} /><span><small>{c.label}</small>{c.text}</span></a></li>))}</ul>
           {/* Satu tautan ke hub /jasa: halaman itu menautkan semua wilayah & layanan (SEO), landing tetap bersih */}
-          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Semua layanan &amp; wilayah</a></nav>
+          <nav className="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a></nav>
           <div className="foot-bottom">
             <p>Rancang. Bangun. Luncurkan. · © {new Date().getFullYear()} RUtusdev</p>
           <div className="credit" aria-label="Developed by @hndx07">

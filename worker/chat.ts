@@ -8,8 +8,8 @@
 // Tidak ada IP maupun isi pesan yang disimpan atau ditulis ke log; yang tercatat hanya nama model dan pesan galat Cloudflare.
 import { CONTACT } from '../shared/siteFacts';
 import { buildChatFaqs, matchFaq, type ChatContext, type ChatFaq } from '../shared/chatFaq';
-import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS } from '../shared/siteFacts';
-import { KATALOG, KATALOG_NOTE, GARANSI, PEMBAYARAN, ALUR, KETENTUAN, price } from '../shared/katalog';
+import { RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS } from '../shared/siteFacts';
+import { KATALOG, KATALOG_NOTE, GARANSI, PEMBAYARAN, ALUR, KETENTUAN, KEBUTUHAN, needText, price, normalPrice } from '../shared/katalog';
 import { buildIndex, formatHits, search, tokenize, type ChatChunk, type ChatIndex } from './chatSearch';
 
 export interface AiBinding { run(model: string, input: Record<string, unknown>): Promise<unknown> }
@@ -60,8 +60,8 @@ function buildBundle(content: unknown): Bundle {
 
   add('Layanan', 'Jenis layanan', `RUtusdev membangun ${SERVICE_KINDS.join(', ')}.`);
   for (const s of arr(c.services).slice(0, 20)) { const o = obj(s), t = str(o.title, 80); if (t) add('Layanan', t, `${t}. ${str(o.summary, 300)}`); }
-  for (const p of PACKAGES) add('Paket', `Paket ${p.n}`, `Paket ${p.n} (${p.pr}): ${p.d} Harga indikatif (estimasi awal); harga final ditentukan setelah diskusi kebutuhan.`);
-  for (const k of KATALOG.filter(x => x.kind === 'price')) add('Katalog', k.short, `${k.title} (${k.headline}). ${k.summary} ${k.groups.flatMap(g => g.items).map(i => `${i.n}: ${price(i)}${i.sub ? ` (${i.sub})` : ''}`).join('; ')}. ${k.notes.join(' ')} Detail: /layanan/${k.slug}.`);
+  for (const n of KEBUTUHAN) add('Panduan memilih', n.q, `${n.q}: ${needText(n)}. ${n.why} Harga indikatif (estimasi awal); harga final ditentukan setelah diskusi kebutuhan.`);
+  for (const k of KATALOG.filter(x => x.kind === 'price')) add('Katalog', k.short, `${k.title} (${k.headline}). ${k.summary} ${k.groups.flatMap(g => g.items.map(i => `${i.n}: ${g.promo ? `promo ${price(i)}, normal ${normalPrice(i)}` : price(i)}${i.sub ? ` (${i.sub})` : ''}`)).join('; ')}. ${k.notes.join(' ')} Detail: /layanan/${k.slug}.`);
   add('Katalog', 'Catatan harga', `${KATALOG_NOTE} Biaya berulang: ${RECURRING.join('; ')}.`);
   add('Garansi', 'Garansi bug dan keamanan', GARANSI.map(([, t, d]) => `${t}: ${d}`).join(' '));
   add('Pembayaran', 'Skema pembayaran', `Skema pembayaran biaya pembuatan: ${PEMBAYARAN.map(([n, pc, d]) => `${n} ${pc}% (${d})`).join('; ')}.`);

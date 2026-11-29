@@ -1,5 +1,6 @@
 // Fakta situs yang dipakai bersama oleh halaman (web/src/App.tsx), chatbot di browser, dan Worker (worker/chat.ts).
 // Satu sumber agar jawaban chatbot tidak berbeda dari isi halaman. Murni data: tanpa React, DOM, maupun API Worker.
+import { KATALOG, price } from './katalog';
 export const STEPS: [string, string][] = [
   ['Konsultasi', 'Positioning, layanan, struktur halaman, dan konten.'],
   ['Desain', 'Design token, komponen, dan prototipe responsif.'],
@@ -7,13 +8,16 @@ export const STEPS: [string, string][] = [
   ['Peluncuran', 'SEO, keamanan, uji kualitas, cadangan data, dan rilis.'],
 ];
 export const STACK = ['React', 'Vite', 'TypeScript', 'Cloudflare Workers', 'Supabase', 'R2'];
-export const PACKAGES = [
-  { n: 'Mulai', pr: 'Rp375.000 – Rp1.750.000', d: 'Landing page (mulai Rp375.000 dan Rp750.000), company profile (mulai Rp1.250.000), company profile Pro dan katalog produk (mulai Rp1.750.000). Responsif, ruang lingkup dan jumlah revisi jelas.', href: '/layanan/website-statis' },
-  { n: 'Studio', pr: 'Rp2.000.000 – Rp5.000.000', d: 'Website + panel admin: blog/portal berita, website sekolah, dan Dynamic Basic, Business, hingga Professional (multi-akun, hak akses berbasis peran, ekspor data). Toko online mulai Rp2.500.000.', href: '/layanan/website-dinamis' },
-  { n: 'Custom', pr: 'Rp4.000.000 – Rp20.000.000', d: 'Aplikasi web: absensi, pendaftaran online, inventaris, keuangan/CRM/bengkel, sistem informasi sekolah, LMS, hingga aplikasi web custom (mulai Rp20 juta). Harga final setelah analisis modul, alur kerja, integrasi, dan keamanan.', href: '/layanan/aplikasi-web' },
+// Biaya berulang (dari katalog 2026): hosting/cloud dan pemeliharaan. Angka DITURUNKAN dari shared/katalog.ts (tidak ditulis ulang di sini).
+const hostItems = KATALOG.find(k => k.slug === 'hosting-cloud')!.groups[0].items, careItems = KATALOG.find(k => k.slug === 'pemeliharaan')!.groups[0].items;
+const bln = (t: string) => t.replace('/bulan', '/bln');
+const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const hShared = hostItems[0], hAdv = hostItems.find(i => i.n === 'Cloud Advanced')!, hDed = hostItems.find(i => i.n === 'Cloud Dedicated')!;
+export const RECURRING = [
+  `Hosting: ${hShared.n} ${bln(price(hShared).split(' (')[0])} hingga ${hAdv.n} ${bln(price(hAdv))} (${hDed.n} ${bln(lc(price(hDed)))})`,
+  `Pemeliharaan: ${price(careItems[0]).replace('/bulan', '')} – ${price(careItems[2])} (jatah 1–4 jam)`,
+  'Domain dibeli terpisah atas nama Anda',
 ];
-// Biaya berulang (dari katalog 2026): hosting/cloud dan pemeliharaan.
-export const RECURRING = ['Hosting: Shared Hemat Rp35.000/bln hingga Cloud Advanced Rp499.000/bln (Cloud Dedicated mulai Rp750.000/bln + server)', 'Pemeliharaan: Rp250.000 – Rp1.000.000/bulan (jatah 1–4 jam)', 'Domain dibeli terpisah atas nama Anda'];
 export const SECURITY_POINTS = [
   'Akses data ditolak secara bawaan (RLS)',
   'Turnstile dan honeypot di formulir',

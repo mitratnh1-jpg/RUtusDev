@@ -3,8 +3,8 @@
 //    dan jadi cadangan bila server/AI tidak bisa dihubungi;
 //  - Worker (worker/chat.ts): jawaban cadangan bila Workers AI mati, kuota habis, atau error.
 // Jawaban hanya memuat angka harga dari katalog resmi (shared/katalog.ts, estimasi awal) dan tidak menjanjikan durasi atau hal lain yang tidak tertulis di situs.
-import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS, CONTACT } from './siteFacts';
-import { KATALOG, KATALOG_NOTE, ALUR } from './katalog';
+import { RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS, CONTACT } from './siteFacts';
+import { KATALOG, KATALOG_NOTE, ALUR, KEBUTUHAN, needText, headlineText, PROMO_SHORT } from './katalog';
 
 export interface ChatContext { wa: string; email: string; services: string[] }
 // boost: pengali skor. Kata niat (harga, durasi) harus mengalahkan kata topik (website, aplikasi) yang sering ikut muncul di kalimat yang sama.
@@ -25,13 +25,13 @@ export function buildChatFaqs(ctx: ChatContext): ChatFaq[] {
       keywords: ['layanan', 'jasa', 'website', 'web app', 'aplikasi', 'landing page', 'sistem informasi', 'custom', 'crm'],
     },
     {
-      id: 'paket', q: 'Paket yang tersedia',
-      a: `Ada tiga paket indikatif (harga mulai):\n${PACKAGES.map(p => `• ${p.n} (${p.pr}): ${p.d}`).join('\n')}\n\nPaket bisa disesuaikan setelah diskusi kebutuhan. Rincian lengkap ada di halaman /layanan.`,
-      keywords: ['paket', 'pilihan', 'mulai studio', 'studio', 'cms', 'perbedaan', 'jenis'],
+      id: 'paket', q: 'Layanan mana yang cocok?',
+      a: `Pilih sesuai kebutuhan usaha Anda:\n${KEBUTUHAN.map(n => `• ${n.q} → ${needText(n)}`).join('\n')}\n\n${PROMO_SHORT} Paket bisa disesuaikan setelah diskusi kebutuhan. Pemilih kebutuhan dan tabel perbandingan ada di halaman /layanan.`,
+      keywords: ['paket', 'pilihan', 'cocok', 'bingung', 'rekomendasi', 'saran', 'mulai studio', 'studio', 'cms', 'perbedaan', 'jenis'],
     },
     {
       id: 'harga', q: 'Berapa biayanya?',
-      a: `Harga awal dari katalog 2026 (promo untuk Cloud dengan komitmen 12 bulan; tanpa komitmen harga normal 2 kali):\n${KATALOG.filter(k => k.kind === 'price').map(k => `• ${k.short}: ${k.headline}`).join('\n')}\n\n${KATALOG_NOTE} Rincian per paket ada di halaman /layanan. Untuk penawaran resmi, kirim ringkasan kebutuhan lewat formulir Kontak${ctx.wa ? ' atau WhatsApp' : ''}.`,
+      a: `Harga awal dari katalog 2026 (promo untuk Cloud dengan komitmen 12 bulan; tanpa komitmen harga normal 2 kali):\n${KATALOG.filter(k => k.kind === 'price').map(k => `• ${k.short}: ${headlineText(k)}`).join('\n')}\n\n${KATALOG_NOTE} Rincian per paket ada di halaman /layanan. Untuk penawaran resmi, kirim ringkasan kebutuhan lewat formulir Kontak${ctx.wa ? ' atau WhatsApp' : ''}.`,
       keywords: ['harga', 'biaya', 'tarif', 'bayar', 'pembayaran', 'berapa', 'murah', 'mahal', 'budget', 'anggaran', 'penawaran', 'quotation', 'invoice', 'faktur', ' dp '],
       boost: 1.6,
     },

@@ -2,7 +2,8 @@
 // Menjelaskan alur pemesanan, pilihan paket & hosting, struktur biaya, serta jaminan, lengkap dengan 3 infografis.
 // Dirender server (HTML penuh, tanpa JavaScript, tanpa database) seperti /layanan, jadi mudah dibaca crawler.
 // Sumber isi: Katalog Layanan & Daftar Harga RUtusdev (Revisi 2026). Skema bayar 50/30/20 diambil dari shared/katalog.ts.
-import { PEMBAYARAN } from '../shared/katalog';
+import { PEMBAYARAN, KATALOG, price } from '../shared/katalog';
+import { PEMELIHARAAN, PEMELIHARAAN_NOTE } from '../shared/katalog2026';
 import { INFOGRAFIS } from './caraKerjaSvg';
 
 import { CARA_PATH } from '../shared/caraKerjaMeta';
@@ -34,22 +35,22 @@ const STEPS: [string, string][] = [
   ['Peluncuran & serah terima', 'Website tayang, Anda menerima panduan penggunaan, dan layanan lanjutan bisa dipilih bila perlu.'],
 ];
 
+// Tarif hosting DITURUNKAN dari shared/katalog.ts (satu sumber harga); di sini hanya pengelompokan dan teks penjelasan.
+const HOST = KATALOG.find(k => k.slug === 'hosting-cloud')!.groups[0].items;
+const hostItem = (n: string) => HOST.find(i => i.n === n)!;
+const rpNums = (n: string) => { const i = hostItem(n); return (price(i).match(/Rp([\d.]+)/g) || []).slice(0, i.hi != null ? 2 : 1).map(x => Number(x.replace(/\D/g, ''))); };
+const perBulan = (...names: string[]) => { const v = names.flatMap(rpNums), lo = Math.min(...v), hi = Math.max(...v), f = (n: number) => 'Rp' + n.toLocaleString('id-ID'); return `${lo === hi ? f(lo) : `${f(lo)} – ${f(hi)}`} per bulan`; };
+
 const HOSTING_FOR: string[][] = [
-  ['Website ringan', 'Landing page, company profile, katalog produk', 'Shared Hemat / Pro atau Cloud Lite', 'Rp35.000 – Rp99.000 per bulan'],
-  ['Konten dikelola sendiri', 'Blog, portal berita, website sekolah, Dynamic Basic', 'Shared Pro atau Cloud Business', 'Rp65.000 – Rp299.000 per bulan'],
-  ['Toko online & panel admin lanjutan', 'Katalog, keranjang, checkout, multi-akun', 'Cloud Business atau Cloud Advanced', 'Rp299.000 – Rp499.000 per bulan'],
-  ['Aplikasi operasional', 'Absensi, pendaftaran, inventaris, keuangan/CRM, sekolah, LMS', 'Cloud Advanced', 'Rp499.000 per bulan'],
-  ['Skala besar atau custom', 'Aplikasi sesuai alur kerja khusus', 'Cloud Dedicated', 'Mulai Rp750.000 per bulan + server'],
+  ['Website ringan', 'Landing page, company profile, katalog produk', 'Shared Hemat / Pro atau Cloud Lite', perBulan('Shared Hemat', 'Cloud Lite')],
+  ['Konten dikelola sendiri', 'Blog, portal berita, website sekolah, Dynamic Basic', 'Shared Pro atau Cloud Business', perBulan('Shared Pro', 'Cloud Business')],
+  ['Toko online & panel admin lanjutan', 'Katalog, keranjang, checkout, multi-akun', 'Cloud Business atau Cloud Advanced', perBulan('Cloud Business', 'Cloud Advanced')],
+  ['Aplikasi operasional', 'Absensi, pendaftaran, inventaris, keuangan/CRM, sekolah, LMS', 'Cloud Advanced', perBulan('Cloud Advanced')],
+  ['Skala besar atau custom', 'Aplikasi sesuai alur kerja khusus', 'Cloud Dedicated', price(hostItem('Cloud Dedicated')).replace('/bulan', ' per bulan')],
 ];
 
-const HOSTING_SPEC: string[][] = [
-  ['Shared Hemat', 'Rp35.000/bln (Rp420.000/tahun)', 'Penyimpanan 500 MB, SSL jika tersedia. Tanpa backup harian otomatis.'],
-  ['Shared Pro', 'Rp65.000/bln (Rp780.000/tahun)', 'Penyimpanan 1,5 GB, database bersama 250 MB, SSL, backup bulanan sesuai provider.'],
-  ['Cloud Lite', 'Rp75.000 – 99.000/bln', 'Website profil atau landing page dengan CDN/SSL. Bukan untuk aplikasi database berat.'],
-  ['Cloud Business', 'Rp299.000/bln', 'Target: DB 500 MB, file 3 GB, backup mingguan (simpan 4 minggu), hingga 30 pengguna bersamaan.'],
-  ['Cloud Advanced', 'Rp499.000/bln', 'Target: DB 1 GB, file 10 GB, backup harian (simpan 14 hari), hingga 100 pengguna bersamaan.'],
-  ['Cloud Dedicated', 'Mulai Rp750.000/bln + server', 'CPU, RAM, database, storage, dan backup ditentukan lewat asesmen teknis.'],
-];
+// [paket, tarif, ringkasan kapasitas] — tarif dan kapasitas dari shared/katalog.ts (spec tiap paket hosting).
+const HOSTING_SPEC: string[][] = HOST.map(i => [i.n, price(i), [i.spec?.simpan, i.spec?.backup && `Backup: ${i.spec.backup}`, i.spec?.pengguna && i.spec.pengguna !== '–' ? `Pengguna bersamaan (target): ${i.spec.pengguna}` : ''].filter(Boolean).join('. ') + '.']);
 
 const COSTS: [string, string, string][] = [
   ['Pembuatan', 'Sekali bayar', 'Biaya membangun website atau aplikasi sesuai ruang lingkup. Dibayar bertahap 50% / 30% / 20%.'],
@@ -97,7 +98,7 @@ export function caraKerja(origin: string) {
     `<header class="kt-head"><p class="kt-tag">Informasi penting</p><h1>${esc(H1)}</h1>`,
     `<p class="lead">Sebelum memesan, kenali alur kerja, pilihan hosting, dan rincian biaya kami. Semua dijelaskan dengan gambar dan bahasa sederhana agar Anda tahu persis apa yang dibayar dan apa yang didapat.</p>`,
     `<ul class="ck-sum"><li><a href="#alur"><b>6 langkah</b><span>dari konsultasi sampai peluncuran</span></a></li><li><a href="#paket"><b>Hosting pas</b><span>sesuai jenis dan skala aplikasi</span></a></li><li><a href="#biaya"><b>Biaya terpisah</b><span>pembuatan, domain, hosting, perawatan</span></a></li></ul>`,
-    `<p class="cta"><a class="btn btn-blue" href="/#contact">Konsultasi &amp; minta penawaran</a><a class="btn btn-line" href="/layanan">Lihat katalog &amp; harga</a></p></header>`,
+    `<p class="cta"><a class="btn btn-blue" href="/#contact">Konsultasi &amp; minta penawaran</a><a class="btn btn-line" href="/layanan">Layanan &amp; harga</a></p></header>`,
     `<nav class="ar-toc" aria-label="Daftar isi"><b>Isi halaman</b><ol>${TOC.map(([id, t]) => `<li><a href="#${id}">${esc(t)}</a></li>`).join('')}</ol></nav>`,
 
     h2('alur', 'Alur pemesanan: dari konsultasi sampai peluncuran'),
@@ -115,8 +116,8 @@ export function caraKerja(origin: string) {
     split('biaya', 'struktur-biaya', 'Infografis struktur biaya RUtusdev', 'Biaya pembuatan, domain, hosting, dan pemeliharaan dipisahkan, ditambah biaya pihak ketiga dan aturan harga promo.', costSide),
     promo,
     `<h3 class="ck-h3">Pemeliharaan bulanan (opsional)</h3>`,
-    table(['Paket', 'Biaya', 'Jatah', 'Balasan awal'], [['Basic', 'Rp250.000/bulan', '1 jam', 'Maks. 2 hari kerja'], ['Business', 'Rp500.000/bulan', '2 jam', 'Maks. 1 hari kerja'], ['Priority', 'Rp1.000.000/bulan', '4 jam', 'Maks. 4 jam kerja']]),
-    `<p class="kt-small">Jatah jam berlaku pada bulan berjalan dan tidak diakumulasikan. Pekerjaan di luar jatah Rp225.000/jam setelah estimasi dan persetujuan Anda. Waktu respons adalah target balasan awal, bukan jaminan masalah selesai.</p>`,
+    table(['Paket', 'Biaya', 'Jatah', 'Balasan awal'], PEMELIHARAAN.map(r => [r[0], r[1], r[2], r[4]])),
+    `<p class="kt-small">${esc(PEMELIHARAAN_NOTE)}</p>`,
 
     h2('jaminan', 'Data, kode program, dan garansi'),
     `<ul class="kt-grid kt-grid-s">${guarantee.map(([t, d], i) => `<li class="kt-card" style="--i:${i}"><h3>${esc(t)}</h3><p class="kt-d">${esc(d)}</p></li>`).join('')}</ul>`,

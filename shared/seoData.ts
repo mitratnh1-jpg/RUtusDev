@@ -180,7 +180,7 @@ export const OFFERS: Offer[] = [
       { t: 'Domain, hosting & keamanan', d: 'Nama domain, SSL, dan perlindungan formulir dari spam.' },
     ],
     faq: [
-      { q: 'Apakah ada paket yang bisa dipilih?', a: 'Ada tiga paket indikatif: Mulai (landing page), Studio (website dengan CMS), dan Custom (aplikasi web). Harga final ditentukan setelah diskusi kebutuhan.' },
+      { q: 'Apakah ada paket yang bisa dipilih?', a: 'Ada beberapa pilihan sesuai kebutuhan: website profil dan landing page, website kelola sendiri dengan panel admin, toko online, dan aplikasi bisnis, masing-masing dengan paket bertingkat. Harga promo dan harga normal tertulis jelas di halaman Layanan & harga; harga final ditentukan setelah diskusi kebutuhan.' },
       { q: 'Apakah website sudah termasuk SEO dasar?', a: 'Ya. Judul, deskripsi, sitemap, data terstruktur, dan kecepatan halaman disiapkan sejak awal.' },
     ],
     kw: ['harga jasa pembuatan website company profile', 'biaya pembuatan website company profile', 'jasa pembuatan web company profile jateng'],
@@ -319,7 +319,7 @@ export const OFFERS: Offer[] = [
       { t: 'Tetap aman & cepat', d: 'HTTPS, perlindungan formulir, dan performa baik di ponsel.' },
     ],
     faq: [
-      { q: 'Paket apa yang cocok untuk anggaran terbatas?', a: 'Paket Mulai (landing page) cocok untuk memvalidasi ide dengan cepat. Anda bisa naik ke Studio atau Custom kapan saja.' },
+      { q: 'Paket apa yang cocok untuk anggaran terbatas?', a: 'Landing page adalah paket pembuatan termurah di katalog dan cocok untuk memvalidasi ide dengan cepat. Anda bisa naik ke website kelola sendiri, toko online, atau aplikasi bisnis kapan saja.' },
       { q: 'Apakah murah berarti kualitas rendah?', a: 'Tidak. Kami memangkas fitur yang belum perlu, bukan kualitas dasar seperti keamanan, kecepatan, dan SEO.' },
     ],
     kw: ['jasa pembuatan website murah dan profesional jateng'],

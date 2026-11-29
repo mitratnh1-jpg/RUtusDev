@@ -2,12 +2,12 @@
 import type { Env } from './index';
 import { PROJECT_COLS, PROJECT_EMBED, shapeProject } from './projects';
 import { seoPage, SEO_PATHS, SEO_LASTMOD } from './seoPages';
-import { katalogPage, KATALOG_PATHS } from './katalogPages';
+import { katalogPage, katalogRedirect, KATALOG_PATHS } from './katalogPages';
 import { panduanCloud, PANDUAN_PATH } from './panduanCloud';
 import { caraKerja, CARA_PATH } from './caraKerja';
 import { bookingPage, BOOKING_PATH } from './bookingPage';
 import { contactLinks, CONTACT_ICON } from '../shared/siteFacts';
-import { KATALOG, ICON_SVG } from '../shared/katalog';
+import { KATALOG, ICON_SVG, promoHint } from '../shared/katalog';
 import { PANDUAN_TITLE, PANDUAN_EXCERPT, PANDUAN_DATE, PANDUAN_COVER } from '../shared/panduanMeta';
 import { CARA_TITLE, CARA_EXCERPT, CARA_DATE, CARA_COVER } from '../shared/caraKerjaMeta';
 
@@ -40,10 +40,10 @@ const pic = (key: unknown, alt: string, sizes: string, extra = '') => {
   return /\.gif$/.test(String(key)) ? `<img ${extra} src="/media/${k}" alt="${esc(alt)}">`
     : `<img ${extra} src="/media/${k}?w=960" srcset="${[320, 640, 960, 1280].map(w => `/media/${k}?w=${w} ${w}w`).join(', ')}" sizes="${sizes}" alt="${esc(alt)}">`;
 };
-// Menu "Katalog layanan" di navbar halaman server: sama dengan beranda, dibuka lewat hover/fokus (tanpa JS).
-const KATALOG_MENU = `<div class="nav-dd"><a class="nav-dd-btn" href="/layanan" aria-haspopup="true">Katalog layanan<i aria-hidden="true"></i></a><div class="nav-dd-menu"><div class="nav-dd-panel">${
-  KATALOG.filter(k => k.kind === 'price').map(k => `<a href="/layanan/${k.slug}"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON_SVG[k.icon]}</svg></span><span><b>${esc(k.short)}</b><small>${esc(k.headline)}</small></span></a>`).join('')
-}<a class="nav-dd-all" href="/layanan">Lihat semua katalog &amp; harga →</a></div></div></div>`;
+// Menu "Layanan & harga" di navbar halaman server: sama dengan beranda, dibuka lewat hover/fokus (tanpa JS).
+const KATALOG_MENU = `<div class="nav-dd"><a class="nav-dd-btn" href="/layanan" aria-haspopup="true">Layanan &amp; harga<i aria-hidden="true"></i></a><div class="nav-dd-menu"><div class="nav-dd-panel">${
+  KATALOG.filter(k => k.kind === 'price').map(k => `<a href="/layanan/${k.slug}"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON_SVG[k.icon]}</svg></span><span><b>${esc(k.short)}</b><small>${esc(promoHint(k))}</small></span></a>`).join('')
+}<a class="nav-dd-all" href="/layanan">Lihat semua layanan &amp; harga →</a></div></div></div>`;
 const safeUrl = (u: unknown) => (/^https?:\/\//.test(String(u ?? '')) ? esc(u) : '');
 
 async function get<T = any[]>(env: Env, path: string): Promise<T> {
@@ -77,14 +77,14 @@ ${ICONS}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">${p.ld ? (Array.isArray(p.ld) ? p.ld.map(ld).join('') : ld(p.ld)) : ''}</head><body>
-<header class="nav"><a class="logo" href="/">${MARK}RUtusdev</a><nav class="nav-links">${KATALOG_MENU}<a href="/cara-kerja">Cara kerja</a><a href="/jasa">Jasa</a><a href="/#work">Karya</a><a href="/articles">Artikel</a><a href="/#contact">Kontak</a></nav><div class="nav-actions"><a class="btn btn-ghost" href="/articles">Artikel</a><a class="btn btn-blue" href="/#contact">Hubungi kami</a></div></header>
+<header class="nav"><a class="logo" href="/">${MARK}RUtusdev</a><nav class="nav-links">${KATALOG_MENU}<a href="/cara-kerja">Cara kerja</a><a href="/jasa">Per wilayah</a><a href="/#work">Karya</a><a href="/articles">Artikel</a><a href="/#contact">Kontak</a></nav><div class="nav-actions"><a class="btn btn-ghost" href="/articles">Artikel</a><a class="btn btn-blue" href="/#contact">Hubungi kami</a></div></header>
 <main class="doc${p.wide ? ' wide' : ''}" data-nav="light"><div class="wrap">${p.body}</div></main>
-<footer class="foot dark" data-nav="dark"><div class="wrap"><a class="logo" href="/">${MARK}RUtusdev</a>${FOOT_CONTACT}<nav class="foot-links" aria-label="Layanan"><a href="/layanan">Katalog layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Semua layanan &amp; wilayah</a><a href="/booking">Booking konsultasi</a><a href="/portal/login" rel="nofollow">Portal pelanggan</a></nav><div class="foot-bottom"><p>Rancang. Bangun. Luncurkan. · © ${new Date().getFullYear()} RUtusdev</p></div></div></footer>${p.status === 404 ? '' : '<script type="module" src="/chat-embed.js"></script>'}${beacon()}</body></html>`;
+<footer class="foot dark" data-nav="dark"><div class="wrap"><a class="logo" href="/">${MARK}RUtusdev</a>${FOOT_CONTACT}<nav class="foot-links" aria-label="Layanan"><a href="/layanan">Layanan &amp; harga</a><a href="/cara-kerja">Cara kerja &amp; sistem layanan</a><a href="/jasa">Layanan per wilayah</a><a href="/booking">Booking konsultasi</a><a href="/portal/login" rel="nofollow">Portal pelanggan</a></nav><div class="foot-bottom"><p>Rancang. Bangun. Luncurkan. · © ${new Date().getFullYear()} RUtusdev</p></div></div></footer>${p.status === 404 ? '' : '<script type="module" src="/chat-embed.js"></script>'}${beacon()}</body></html>`;
   return new Response(html, { status: p.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': p.status === 404 ? 'no-store' : 'public, max-age=0, must-revalidate' } });
 }
 const notFound = (o: string) => layout(o, { title: 'Halaman tidak ditemukan — RUtusdev', desc: 'Halaman tidak ditemukan.', path: '/404', status: 404,
-  body: '<h1>Halaman tidak ditemukan</h1><p class="lead">Kembali ke <a href="/">beranda</a> atau lihat <a href="/jasa">layanan kami</a>.</p>' });
+  body: '<h1>Halaman tidak ditemukan</h1><p class="lead">Kembali ke <a href="/">beranda</a> atau lihat <a href="/layanan">layanan &amp; harga</a>.</p>' });
 
 export async function pages(req: Request, env: Env, path: string): Promise<Response | null> {
   const origin = env.ALLOWED_ORIGIN || new URL(req.url).origin;
@@ -122,8 +122,11 @@ export async function pages(req: Request, env: Env, path: string): Promise<Respo
   // Cara kerja & sistem layanan (alur, paket/hosting, biaya, jaminan; data statis, tanpa database).
   if (path === CARA_PATH) return layout(origin, caraKerja(origin));
 
-  // Katalog layanan & halaman anak (data statis, tanpa database).
+  // Layanan & harga (satu pintu) dan halaman anak (data statis, tanpa database).
   if (path === '/layanan' || path.startsWith('/layanan/')) {
+    // Alamat lama (istilah teknis: website-statis, website-dinamis, aplikasi-web, cloud-server) dialihkan permanen ke alamat baru; ?pilih=… ikut terbawa.
+    const to = katalogRedirect(path);
+    if (to) return new Response(null, { status: 301, headers: { Location: to + new URL(req.url).search, 'Cache-Control': 'public, max-age=86400' } });
     const kp = katalogPage(path, origin);
     return kp ? layout(origin, kp) : notFound(origin);
   }

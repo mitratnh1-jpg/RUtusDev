@@ -31,7 +31,7 @@ export function seoPage(path: string, origin: string): SeoPage | null {
     return { title, desc, path, kw: ['jasa pembuatan website jawa tengah', 'software house jawa tengah', 'web developer jawa tengah', 'vendor IT jawa tengah'],
       ld: [crumbLd(origin, path), { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Jasa RUtusdev', url: origin + path, isPartOf: { '@id': origin + '/#website' }, about: orgRef(origin) }],
       body: `${crumbs()}<h1>Jasa Pembuatan Website &amp; Aplikasi di Jawa Tengah</h1><p class="lead">Pilih wilayah atau jenis layanan yang Anda butuhkan. Semua dikerjakan RUtusdev dengan konsultasi online.</p>${cta}` +
-        `<h2>Berdasarkan wilayah</h2><p class="rel">${links(NAV_REGIONS)}</p><h2>Berdasarkan kebutuhan</h2><p class="rel">${links(NAV_OFFERS)}</p>` };
+        `<p class="kt-small">Mencari daftar harga? Buka <a href="/layanan">Layanan &amp; harga</a>. Halaman wilayah di bawah memakai harga yang sama.</p><h2>Berdasarkan wilayah</h2><p class="rel">${links(NAV_REGIONS)}</p><h2>Berdasarkan kebutuhan</h2><p class="rel">${links(NAV_OFFERS)}</p>` };
   }
   const m = path.match(/^\/jasa\/([a-z0-9-]+)$/);
   if (!m) return null;

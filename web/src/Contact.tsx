@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { telegramNumberUrl } from '../../shared/siteFacts';
 import { useTurnstileKey } from './turnstile';
 import { usePicked } from './formPick';
-import { KONSULTASI, PAKET_OPTS, LAYANAN_OPTS, findOpt } from '../../shared/formOptions';
+import { KONSULTASI, LAYANAN_OPTS, findOpt } from '../../shared/formOptions';
 
 type St = { t: 'idle' | 'busy' | 'ok' | 'err'; m: string };
 
@@ -13,7 +13,7 @@ export default function Contact({ wa, email }: { wa?: string; email: string }) {
   const box = useRef<HTMLDivElement>(null), wid = useRef<string>();
   const { key, state } = useTurnstileKey();
   const picked = usePicked();
-  const [svc, setSvc] = useState(picked || KONSULTASI.value);  // pilihan dari bagian Paket / halaman katalog ikut masuk ke sini
+  const [svc, setSvc] = useState(picked || KONSULTASI.value);  // pilihan dari bagian Layanan & harga / halaman katalog ikut masuk ke sini
   useEffect(() => { if (picked) setSvc(picked); }, [picked]);
   const sel = findOpt(svc);
 
@@ -72,13 +72,12 @@ export default function Contact({ wa, email }: { wa?: string; email: string }) {
           <label>Nama<input name="name" required maxLength={100} autoComplete="name" /></label>
           <label>WhatsApp (opsional)<input name="whatsapp" maxLength={20} inputMode="tel" autoComplete="tel" /></label>
           <label>Email<input name="email" type="email" required maxLength={150} autoComplete="email" /></label>
-          <label>Layanan atau paket
+          <label>Layanan yang dibutuhkan
             <select name="service" value={svc} onChange={e => setSvc(e.target.value)}>
               <option value={KONSULTASI.value}>{KONSULTASI.label}</option>
-              <optgroup label="Paket">{PAKET_OPTS.map(o => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}</optgroup>
-              <optgroup label="Katalog layanan">{LAYANAN_OPTS.map(o => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}</optgroup>
+              <optgroup label="Layanan & harga">{LAYANAN_OPTS.map(o => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}</optgroup>
             </select>
-            {sel && <small className="pick-hint">Estimasi awal <b>{sel.hint}</b> · <a href={sel.href}>lihat rincian</a></small>}
+            {sel && <small className="pick-hint">Estimasi awal <b>{sel.hint}</b>{sel.normal ? <> · harga normal tanpa komitmen Cloud 12 bulan <b>{sel.normal}</b></> : null} · <a href={sel.href}>lihat rincian</a></small>}
           </label>
           <label>Ringkasan kebutuhan<textarea name="brief" rows={4} maxLength={1500} /></label>
           <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
