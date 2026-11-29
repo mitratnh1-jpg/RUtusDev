@@ -1,4 +1,4 @@
-// Katalog layanan RUtusdev (sumber: PDF "Katalog Layanan Website & Aplikasi").
+// Katalog layanan RUtusdev (sumber: PDF "Katalog Layanan & Daftar Harga — Revisi 2026"; angka sama dengan shared/katalog2026.ts).
 // Satu sumber data untuk: kartu di landing (web/src/Catalog.tsx), halaman anak /layanan/* (worker/katalogPages.ts), dan chatbot.
 // Murni data: tanpa React, DOM, maupun API Worker. Hanya harga jual yang tampil; biaya pokok/margin internal TIDAK boleh ada di sini.
 
@@ -15,7 +15,7 @@ export interface KItem {
   tiers?: string[][];   // fitur per tingkat kompleksitas: [dasar, menengah, kompleks]
 }
 export const TIER_LABELS = ['Dasar', 'Menengah', 'Kompleks'];
-export const TIER_HINTS = ['mendekati batas bawah', 'di rentang tengah', 'mendekati batas atas / perlu analisis'];
+export const TIER_HINTS = ['tercakup pada harga mulai', 'kemungkinan di atas harga mulai', 'di atas harga mulai; perlu analisis'];
 
 // Isi ikon (SVG 24×24, garis) per kategori; dipakai kartu landing (React) dan halaman server.
 export const ICON_SVG: Record<string, string> = {
@@ -46,6 +46,7 @@ export interface KCat {
   seo: { title: string; desc: string };
 }
 
+const PROMO_NOTE = 'Harga adalah harga promo bagi pelanggan Cloud Lite, Business, atau Advanced dengan komitmen 12 bulan pertama. Pelanggan Shared Hemat/Pro atau tanpa komitmen 12 bulan memakai harga normal 2 kali harga promo. Harga final dikonfirmasi dalam penawaran tertulis.';
 const rb = (n: number) => n.toLocaleString('id-ID');
 export function price(i: KItem): string {
   if (i.txt) return i.txt;
@@ -58,156 +59,156 @@ export function price(i: KItem): string {
 export const KATALOG: KCat[] = [
   {
     slug: 'website-statis', kind: 'price', no: '01', title: 'Website statis & company profile', short: 'Website statis & company profile', icon: 'page',
-    headline: 'Rp300 rb – Rp3 jt', summary: 'Kehadiran online, informasi layanan, dan portofolio tanpa sistem transaksi atau database kompleks.',
-    points: ['Landing page sampai company profile 8 halaman', 'Responsif, tombol WhatsApp, SEO dasar', 'Hosting statis bisa Rp0 tambahan'],
+    headline: 'Mulai Rp375 rb – Rp1,75 jt', summary: 'Kehadiran online, informasi layanan, dan portofolio tanpa sistem transaksi atau database kompleks.',
+    points: ['Landing page sampai company profile 8 halaman', 'Responsif, tombol WhatsApp, SEO dasar (paket Pro)', 'Hosting Shared Hemat / Cloud Lite disarankan'],
     audience: 'UMKM, kontraktor, jasa profesional, bengkel, usaha lokal, organisasi, dan profil perusahaan.',
     groups: [{ items: [
-      { n: 'Landing Page Basic', lo: 300000, hi: 500000, d: 'Satu halaman; informasi usaha; layanan/produk; tombol WhatsApp; tampilan responsif.' },
-      { n: 'Landing Page Business', lo: 750000, hi: 1250000, d: 'Desain lebih disesuaikan; beberapa bagian konten; CTA; formulir kontak sederhana.' },
-      { n: 'Company Profile', lo: 1000000, hi: 1750000, d: '3–5 halaman; profil; layanan; galeri; kontak; tampilan responsif.' },
-      { n: 'Company Profile Professional', lo: 1750000, hi: 2500000, d: '5–8 halaman; desain lebih khusus; struktur konten; SEO dasar; optimasi dasar.' },
-      { n: 'Product Catalog Website', lo: 1500000, hi: 3000000, d: 'Katalog produk; kategori; detail produk; tombol pemesanan/WhatsApp.' },
+      { n: 'Landing Page Starter', lo: 375000, from: true, sub: 'Hosting: Shared Hemat / Cloud Lite', d: '1 halaman responsif; profil, produk/jasa, kontak, tombol WhatsApp; 1 revisi.' },
+      { n: 'Landing Page Business', lo: 750000, from: true, sub: 'Hosting: Shared Hemat / Cloud Lite', d: '1 halaman dengan tata letak pilihan, CTA, formulir kontak; 2 revisi.' },
+      { n: 'Company Profile', lo: 1250000, from: true, sub: 'Hosting: Shared Hemat / Cloud Lite', d: 'Maksimal 5 halaman: profil, layanan, galeri, kontak, media sosial; 2 revisi.' },
+      { n: 'Company Profile Pro', lo: 1750000, from: true, sub: 'Hosting: Shared Pro / Cloud Lite', d: 'Maksimal 8 halaman, tata letak khusus, SEO dasar, optimasi kecepatan.' },
+      { n: 'Katalog Produk', lo: 1750000, from: true, sub: 'Hosting: Shared Pro / Cloud Business', d: 'Maksimal 50 produk awal, kategori, detail produk, pemesanan melalui WhatsApp.' },
     ] }],
-    notes: ['Harga entry-level mengasumsikan materi teks dan gambar disediakan pelanggan, memakai komponen/template yang sesuai, dan revisi dibatasi dalam kesepakatan proyek.'],
-    seo: { title: 'Jasa Website Statis & Company Profile — Harga | RUtusdev', desc: 'Landing page mulai Rp300.000, company profile Rp1–2,5 juta, katalog produk Rp1,5–3 juta. Responsif, SEO dasar, estimasi transparan dari RUtusdev.' },
+    notes: ['Termasuk tampilan responsif dan SSL apabila didukung provider. Teks, foto, logo, dan materi final disediakan pelanggan. Domain dibayar terpisah.', PROMO_NOTE],
+    seo: { title: 'Jasa Website Statis & Company Profile — Harga | RUtusdev', desc: 'Landing page mulai Rp375.000, company profile mulai Rp1,25 juta, katalog produk mulai Rp1,75 juta. Responsif, ruang lingkup jelas, dari RUtusdev.' },
   },
   {
     slug: 'website-dinamis', kind: 'price', no: '02', title: 'Website dinamis & panel admin', short: 'Website dinamis & panel admin', icon: 'panel',
-    headline: 'Rp2 jt – Rp8 jt', summary: 'Konten dan data yang bisa Anda kelola sendiri lewat panel admin: dari blog dan sekolah sampai sistem multi-role.',
-    points: ['Login admin, CRUD data, dashboard', 'Blog, berita, dan website sekolah', 'Multi-role, hak akses, laporan, ekspor'],
+    headline: 'Mulai Rp2 jt – Rp5 jt', summary: 'Konten dan data yang bisa Anda kelola sendiri lewat panel admin: dari blog dan sekolah sampai sistem multi-akun.',
+    points: ['Login admin, pengelolaan data, dashboard', 'Blog, portal berita, dan website sekolah', 'Multi-akun, hak akses berbasis peran, ekspor data'],
     groups: [{ items: [
-      { n: 'Blog / News Website', lo: 2000000, hi: 3500000, d: 'Artikel/kategori; halaman berita; penulis; panel admin untuk kelola konten.' },
-      { n: 'School Website', lo: 2500000, hi: 4000000, d: 'Profil sekolah; berita; informasi; galeri; panel pengelolaan konten.' },
-      { n: 'Dynamic Basic', lo: 2000000, hi: 3000000, d: 'Login admin; tambah/ubah/hapus data dasar; dashboard sederhana.' },
-      { n: 'Dynamic Business', lo: 3500000, hi: 5000000, d: 'Panel admin; kategori; pencarian; pengelolaan data.' },
-      { n: 'Dynamic Professional', lo: 5000000, hi: 8000000, d: 'Multi-role; hak akses; laporan; ekspor data; alur kerja lebih kompleks.' },
+      { n: 'Blog / Portal Berita', lo: 2000000, from: true, sub: 'Hosting: Shared Pro / Cloud Business', d: 'Artikel, kategori, login admin/editor, pengelolaan konten.' },
+      { n: 'Website Sekolah', lo: 2500000, from: true, sub: 'Hosting: Shared Pro / Cloud Business', d: 'Profil, berita/pengumuman, galeri, kontak, panel kelola konten.' },
+      { n: 'Dynamic Basic', lo: 2000000, from: true, sub: 'Hosting: Shared Pro / Cloud Business', d: 'Login admin, 1 modul data utama, dashboard ringkas, 1 jenis laporan.' },
+      { n: 'Dynamic Business', lo: 3500000, from: true, sub: 'Hosting: Cloud Business', d: 'Panel admin, pencarian/filter data, beberapa status/proses, laporan ringkas.' },
+      { n: 'Dynamic Professional', lo: 5000000, from: true, sub: 'Hosting: Cloud Advanced', d: 'Multi-akun, hak akses berbasis peran, hingga 5 jenis laporan, ekspor data.' },
     ] }],
-    notes: ['Admin panel sederhana berbeda dari sistem administrasi multi-role. Hak akses, workflow, audit log, laporan, dan ekspor data dihitung berdasarkan kompleksitas.'],
-    seo: { title: 'Jasa Website Dinamis & Panel Admin — Harga | RUtusdev', desc: 'Website blog, sekolah, dan panel admin multi-role Rp2–8 juta. Kelola konten dan data sendiri, aman, dan mudah dirawat.' },
+    notes: ['Panel admin sederhana berbeda dari sistem administrasi multi-akun. Fitur di luar cakupan paket (modul tambahan, alur kerja baru, audit log) dihitung setelah analisis dan persetujuan.', PROMO_NOTE],
+    seo: { title: 'Jasa Website Dinamis & Panel Admin — Harga | RUtusdev', desc: 'Blog, portal berita, website sekolah, dan panel admin multi-akun mulai Rp2 juta. Kelola konten dan data sendiri, ruang lingkup jelas.' },
   },
   {
     slug: 'toko-online', kind: 'price', no: '03', title: 'Toko online & e-commerce', short: 'Toko online & e-commerce', icon: 'cart',
-    headline: 'Rp3 jt – Rp15 jt+', summary: 'Dari katalog dengan pemesanan WhatsApp sampai toko lengkap dengan payment gateway, stok, dan laporan transaksi.',
-    points: ['Pemesanan via WhatsApp atau checkout penuh', 'Payment gateway, stok, laporan transaksi', 'Add-on modular sesuai kebutuhan'],
+    headline: 'Mulai Rp2,5 jt – Rp25 jt', summary: 'Dari katalog dengan pemesanan WhatsApp sampai toko lengkap dengan payment gateway, stok, dan laporan transaksi.',
+    points: ['Pemesanan via WhatsApp atau checkout website', 'Payment gateway, stok, laporan transaksi', 'Integrasi pembayaran/kurir sebagai layanan tambahan'],
     groups: [
       { title: 'Paket toko online', items: [
-        { n: 'Store Starter', lo: 3000000, hi: 4000000, d: 'Katalog produk; kategori; tombol pemesanan melalui WhatsApp.' },
-        { n: 'Store Business', lo: 6000000, hi: 8000000, d: 'Keranjang; checkout; pengelolaan pesanan dasar.' },
-        { n: 'Store Professional', lo: 10000000, hi: 15000000, d: 'Payment gateway; stok; laporan transaksi; bergantung pada penyedia pihak ketiga.' },
-        { n: 'Store Custom', lo: 15000000, from: true, d: 'Multi-role; promosi kompleks; integrasi khusus; ruang lingkup melalui analisis.' },
+        { n: 'Store Starter', lo: 2500000, from: true, sub: 'Hosting: Cloud Business', d: 'Katalog, kategori, keranjang sederhana atau pemesanan WhatsApp sesuai kesepakatan. Bukan pembayaran otomatis.' },
+        { n: 'Store Business', lo: 4500000, from: true, sub: 'Hosting: Cloud Business', d: 'Keranjang, checkout website, status pesanan; gateway tidak termasuk.' },
+        { n: 'Store Professional', lo: 8000000, from: true, sub: 'Hosting: Cloud Advanced', d: 'Payment gateway, stok, laporan transaksi; biaya pihak ketiga terpisah.' },
+        { n: 'Store Custom', lo: 25000000, from: true, sub: 'Hosting: Cloud Dedicated', d: 'Promo khusus, banyak peran kasir/admin, integrasi sesuai ruang lingkup.' },
       ] },
-      { title: 'Add-on e-commerce & integrasi', intro: 'Tambahkan fitur satu per satu sesuai kebutuhan toko Anda.', items: [
-        { n: 'Keranjang belanja', lo: 750000, hi: 1500000 },
-        { n: 'Checkout', lo: 750000, hi: 1500000 },
-        { n: 'Manajemen pesanan', lo: 1000000, hi: 2000000 },
-        { n: 'Integrasi payment gateway', lo: 1500000, hi: 3000000 },
-        { n: 'Integrasi pengiriman', lo: 1000000, hi: 2500000 },
-        { n: 'Manajemen stok', lo: 750000, hi: 1500000 },
-        { n: 'Laporan transaksi', lo: 1000000, hi: 2000000 },
-        { n: 'Otomatisasi WhatsApp', lo: 750000, hi: 2000000 },
+      { title: 'Layanan tambahan untuk toko', intro: 'Tambahkan integrasi sesuai kebutuhan toko Anda.', items: [
+        { n: 'Penambahan modul', lo: 1500000, from: true },
+        { n: 'Integrasi API / pembayaran / kurir', lo: 1500000, hi: 2500000 },
       ] },
     ],
-    notes: ['Biaya transaksi payment gateway, provider WhatsApp, SMS, email premium, ongkir/API, dan biaya pihak ketiga lainnya dibayar terpisah oleh pelanggan sesuai tagihan penyedia masing-masing.'],
-    seo: { title: 'Jasa Pembuatan Toko Online & E-commerce — Harga | RUtusdev', desc: 'Toko online mulai Rp3 juta: katalog WhatsApp, keranjang & checkout, payment gateway, stok, dan laporan. Add-on modular, harga transparan.' },
+    notes: ['Store Starter bukan pembayaran otomatis. Metode checkout dan fitur transaksi ditetapkan dalam ruang lingkup. Gateway, biaya transaksi, dan akun pihak ketiga tidak termasuk.', PROMO_NOTE],
+    seo: { title: 'Jasa Pembuatan Toko Online & E-commerce — Harga | RUtusdev', desc: 'Toko online mulai Rp2,5 juta: katalog WhatsApp, keranjang & checkout, payment gateway, stok, dan laporan. Ruang lingkup dan biaya pihak ketiga dijelaskan di awal.' },
   },
   {
     slug: 'aplikasi-web', kind: 'price', no: '04', title: 'Aplikasi web & sistem informasi', short: 'Aplikasi web & sistem informasi', icon: 'app',
-    headline: 'Rp1 jt – Rp12 jt+', summary: 'Sistem yang mengikuti alur kerja Anda: absensi, inventaris, keuangan, CRM, bengkel, sekolah, LMS, hingga aplikasi custom. Harga mengikuti kompleksitas dan fitur.',
-    points: ['9 jenis sistem, tiap jenis punya 3 tingkat kompleksitas', 'Harga menyesuaikan fitur yang dipilih', 'Aplikasi custom Rp8–15 jt+'],
-    groups: [{ intro: 'Buka tiap kartu untuk melihat contoh fitur per tingkat kompleksitas. Makin banyak fitur dan integrasi, harga makin mendekati batas atas.', items: [
-      { n: 'Sistem absensi', lo: 1000000, hi: 5000000, sub: 'tergantung kompleksitas', d: 'Presensi, rekap, filter periode, ekspor laporan.', tiers: [
+    headline: 'Mulai Rp4 jt – Rp20 jt', summary: 'Sistem yang mengikuti alur kerja Anda: absensi, pendaftaran, inventaris, keuangan, CRM, bengkel, sekolah, LMS, hingga aplikasi custom.',
+    points: ['9 jenis sistem sesuai alur kerja usaha atau organisasi', 'Harga mulai untuk 1 cabang, maks. 3 peran, maks. 5 laporan', 'Aplikasi custom mulai Rp20 jt'],
+    groups: [
+      { intro: 'Harga berlaku untuk 1 cabang/unit usaha, maksimal 3 peran pengguna, dan maksimal 5 jenis laporan standar kecuali disepakati lain. Contoh fitur di bawah menunjukkan makin luas cakupan; fitur di atas harga mulai dihitung setelah analisis.', items: [
+      { n: 'Sistem Absensi', lo: 4000000, from: true, sub: 'Cloud minimum: Advanced', d: 'Pencatatan kehadiran, rekap, filter tanggal, ekspor.', tiers: [
         ['Login pengguna', 'Presensi harian', 'Rekap sederhana'], ['Filter periode', 'Ekspor laporan', 'Dashboard rekap'], ['Beberapa peran (admin, atasan, karyawan)', 'Jadwal/shift, izin, dan cuti', 'Banyak lokasi atau cabang']] },
-      { n: 'Pendaftaran online', lo: 2000000, hi: 5000000, sub: 'tergantung kompleksitas', d: 'Formulir, unggah berkas, status pendaftaran, panel admin.', tiers: [
+      { n: 'Pendaftaran Online', lo: 4500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Formulir daring, unggah berkas, cek status, verifikasi admin.', tiers: [
         ['Formulir pendaftaran', 'Data pendaftar', 'Panel admin sederhana'], ['Unggah berkas', 'Status pendaftaran', 'Filter dan ekspor data'], ['Beberapa jalur/gelombang pendaftaran', 'Verifikasi bertahap', 'Notifikasi dan integrasi pihak ketiga']] },
-      { n: 'Inventaris', lo: 3000000, hi: 7500000, sub: 'tergantung kompleksitas', d: 'Data barang, stok, mutasi, laporan.', tiers: [
+      { n: 'Inventaris & Stok', lo: 5000000, from: true, sub: 'Cloud minimum: Advanced', d: 'Data barang, masuk/keluar, perpindahan stok, laporan.', tiers: [
         ['Data barang', 'Stok masuk dan keluar'], ['Mutasi barang', 'Kategori', 'Laporan stok'], ['Beberapa gudang/cabang', 'Hak akses berbasis peran', 'Audit log dan laporan lanjutan']] },
-      { n: 'Keuangan', lo: 3000000, hi: 7500000, sub: 'tergantung kompleksitas', d: 'Pencatatan transaksi, kategori, laporan dasar.', tiers: [
+      { n: 'Keuangan', lo: 7500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Pencatatan transaksi dasar (kelompok Keuangan / CRM / Bengkel).', tiers: [
         ['Pencatatan pemasukan dan pengeluaran', 'Kategori transaksi'], ['Laporan dasar per periode', 'Ekspor laporan'], ['Beberapa akun/kas', 'Anggaran dan persetujuan', 'Hak akses dan audit log']] },
-      { n: 'CRM', lo: 3000000, hi: 7500000, sub: 'tergantung kompleksitas', d: 'Data pelanggan, tindak lanjut, riwayat interaksi.', tiers: [
+      { n: 'CRM', lo: 7500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Riwayat pelanggan (kelompok Keuangan / CRM / Bengkel).', tiers: [
         ['Data pelanggan', 'Riwayat interaksi'], ['Tindak lanjut dan pengingat', 'Status prospek', 'Pencarian dan filter'], ['Alur penjualan banyak tim', 'Hak akses dan laporan', 'Integrasi WhatsApp/email']] },
-      { n: 'Sistem bengkel', lo: 3000000, hi: 7500000, sub: 'tergantung kompleksitas', d: 'Data pelanggan/kendaraan, servis, status pekerjaan, transaksi.', tiers: [
+      { n: 'Sistem Bengkel', lo: 7500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Pencatatan servis dan riwayat pelanggan (kelompok Keuangan / CRM / Bengkel).', tiers: [
         ['Data pelanggan dan kendaraan', 'Pencatatan servis'], ['Status pekerjaan', 'Transaksi dan riwayat servis'], ['Stok suku cadang', 'Beberapa cabang', 'Laporan dan notifikasi otomatis']] },
-      { n: 'Sistem informasi sekolah', lo: 5000000, hi: 10000000, sub: 'tergantung kompleksitas', d: 'Modul data sekolah (siswa, kelas, pengguna, administrasi) sesuai kebutuhan dan hak akses.', tiers: [
+      { n: 'Sistem Informasi Sekolah', lo: 10000000, from: true, sub: 'Cloud minimum: Advanced', d: 'Data siswa/guru/kelas, pengumuman akademik, hak akses.', tiers: [
         ['Data siswa', 'Data kelas', 'Pengguna dasar'], ['Administrasi sekolah', 'Hak akses admin dan guru', 'Laporan'], ['Modul tambahan (nilai, absensi, keuangan sekolah)', 'Banyak peran pengguna', 'Ekspor dan laporan lanjutan']] },
-      { n: 'LMS', lo: 5000000, hi: 12000000, sub: 'tergantung kompleksitas', d: 'Materi, kelas, tugas, evaluasi, pengguna, progres belajar.', tiers: [
+      { n: 'LMS', lo: 12500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Kelas, materi, pengumpulan tugas, akun siswa, pantauan nilai.', tiers: [
         ['Kelas dan materi', 'Pengguna (pengajar dan siswa)'], ['Tugas', 'Evaluasi/kuis', 'Progres belajar'], ['Banyak peran dan kelas', 'Laporan lanjutan', 'Integrasi dan jumlah pengguna besar (melalui analisis)']] },
-      { n: 'Aplikasi web custom', lo: 8000000, hi: 15000000, plus: true, d: 'Fitur dan modul khusus berdasarkan analisis kebutuhan.' },
-    ] }],
-    notes: ['Rincian fitur per tingkat kompleksitas adalah contoh cakupan untuk membantu memperkirakan biaya. Harga akhir ditetapkan setelah analisis kebutuhan.', 'Sistem multi-modul, multi-cabang, multi-tenant, integrasi kompleks, atau jumlah pengguna besar wajib melalui analisis kebutuhan dan penawaran khusus.'],
-    seo: { title: 'Jasa Pembuatan Aplikasi Web & Sistem Informasi — Harga | RUtusdev', desc: 'Sistem absensi mulai Rp1 juta, pendaftaran online Rp2–5 juta, inventaris, keuangan, CRM, bengkel Rp3–7,5 juta, sekolah dan LMS Rp5–12 juta. Harga sesuai kompleksitas.' },
+      { n: 'Aplikasi Web Custom', lo: 20000000, from: true, sub: 'Cloud minimum: Dedicated', d: 'Dibangun sesuai alur kerja dan spesifikasi yang disepakati.' },
+    ] },
+      { title: 'Layanan tambahan', intro: 'Dipilih hanya saat dibutuhkan; biaya mulai dari angka berikut.', items: [
+        { n: 'Penambahan modul', lo: 1500000, from: true },
+        { n: 'Integrasi API / pembayaran / kurir', lo: 1500000, hi: 2500000 },
+        { n: 'PWA / versi instalasi ponsel', lo: 3500000, from: true },
+        { n: 'Impor dan pembersihan data awal', lo: 500000, from: true },
+        { n: 'Pelatihan admin daring 60 menit', lo: 300000, from: true },
+      ] },
+    ],
+    notes: ['Keuangan, CRM, dan Bengkel termasuk satu kelompok harga (mulai Rp7.500.000): pencatatan transaksi dasar, riwayat pelanggan, atau servis. Rincian fitur per kelompok adalah contoh cakupan.', 'Harga final ditentukan setelah analisis modul, alur kerja, integrasi, migrasi data, dan kebutuhan keamanan. Sistem multi-modul, multi-cabang, integrasi kompleks, atau jumlah pengguna besar wajib melalui analisis kebutuhan dan penawaran khusus.', PROMO_NOTE],
+    seo: { title: 'Jasa Pembuatan Aplikasi Web & Sistem Informasi — Harga | RUtusdev', desc: 'Sistem absensi mulai Rp4 juta, pendaftaran online Rp4,5 juta, inventaris Rp5 juta, keuangan/CRM/bengkel Rp7,5 juta, sekolah Rp10 juta, LMS Rp12,5 juta, aplikasi custom Rp20 juta.' },
   },
   {
-    slug: 'cloud-server', kind: 'price', no: '05', title: 'Cloud hosting & server', short: 'Cloud hosting & server', icon: 'cloud',
-    headline: 'Rp0 – Rp350 rb+/bln', summary: 'Infrastruktur berbayar hanya jika kebutuhan trafik, database, penyimpanan, atau isolasi sistem memang memerlukannya.',
-    points: ['Website ringan: Rp0 biaya tambahan', 'Cloud Business, Advanced, Dedicated', 'Upgrade hanya setelah persetujuan Anda'],
+    slug: 'cloud-server', kind: 'price', no: '05', title: 'Hosting hemat & layanan cloud bulanan', short: 'Hosting & cloud bulanan', icon: 'cloud',
+    headline: 'Rp35 rb – Rp499 rb/bln', summary: 'Pilihan hosting mengikuti jenis aplikasi: shared hosting untuk website ringan, cloud terkelola untuk aplikasi dinamis yang butuh API, database, penyimpanan, backup, dan pemantauan.',
+    points: ['Shared Hemat Rp35 rb/bln, Shared Pro Rp65 rb/bln', 'Cloud Lite, Business, Advanced, Dedicated', 'Pengguna bersamaan adalah target, bukan jaminan'],
     groups: [{ items: [
-      { n: 'Cloud Basic', txt: 'Rp0 biaya tambahan', d: 'Website statis/ringan memakai infrastruktur gratis sesuai kuota dan ketentuan provider (SSL, CDN).' },
-      { n: 'Cloud Business', lo: 125000, per: '/bulan', d: 'Aplikasi dinamis ringan; API/database bersama; pemakaian wajar.' },
-      { n: 'Cloud Advanced', lo: 200000, per: '/bulan', d: 'Database lebih aktif; kebutuhan backup dan monitoring lebih intensif.' },
-      { n: 'Cloud Dedicated', lo: 350000, from: true, per: '/bulan', d: 'Kebutuhan isolasi infrastruktur/database; kapasitas disesuaikan.' },
-      { n: 'Custom Server', txt: 'Penawaran khusus', d: 'VPS/server khusus, resource dan konfigurasi sesuai kebutuhan.' },
+      { n: 'Shared Hemat', txt: 'Rp35.000/bln (Rp420.000/tahun)', d: 'Penyimpanan 500 MB, SSL jika tersedia, website sederhana. Tanpa backup harian otomatis. Dibayar tahunan di muka.' },
+      { n: 'Shared Pro', txt: 'Rp65.000/bln (Rp780.000/tahun)', d: 'Penyimpanan 1,5 GB, database bersama 250 MB, SSL, backup bulanan sesuai provider. Dibayar tahunan di muka.' },
+      { n: 'Cloud Lite', lo: 75000, hi: 99000, per: '/bulan', d: 'Website profil/landing page; CDN/SSL dan optimasi sesuai arsitektur. Bukan untuk aplikasi database berat.' },
+      { n: 'Cloud Business', lo: 299000, per: '/bulan', d: 'Alokasi target: DB 500 MB, file 3 GB, 300 email notifikasi/bulan, backup mingguan retensi 4 minggu; target awal hingga 30 pengguna bersamaan.' },
+      { n: 'Cloud Advanced', lo: 499000, per: '/bulan', d: 'Alokasi target: DB 1 GB, file 10 GB, 1.000 email/bulan, backup harian retensi 14 hari; target awal hingga 100 pengguna bersamaan.' },
+      { n: 'Cloud Dedicated', txt: 'Mulai Rp750.000/bulan + server', d: 'Pengelolaan teknis mulai Rp750.000/bulan ditambah server. CPU, RAM, DB, storage, backup, bandwidth ditentukan lewat asesmen.' },
     ] }],
-    notes: ['Biaya cloud/server adalah biaya layanan pengelolaan infrastruktur, bukan biaya resmi provider dan bukan janji kapasitas tanpa batas.', 'Batas request, CPU, database, storage, bandwidth/egress, backup, dan jumlah pengguna ditetapkan sesuai provider dan paket aktual. Upgrade dilakukan setelah persetujuan pelanggan.'],
-    seo: { title: 'Cloud Hosting & Server Aplikasi — Harga Bulanan | RUtusdev', desc: 'Cloud Basic Rp0, Business Rp125.000, Advanced Rp200.000, Dedicated mulai Rp350.000 per bulan. Bayar infrastruktur hanya jika dibutuhkan.' },
+    notes: ['Angka pengguna bersamaan merupakan target layanan awal, bukan jaminan jumlah akun atau pengunjung. Kapasitas aktual dipengaruhi ukuran halaman, cache, query database, CPU/RAM, bandwidth, dan pola akses. Kuota disepakati dalam penawaran. RUtusdev memberi pemberitahuan pada 80% pemakaian; peningkatan kapasitas/biaya hanya setelah persetujuan pelanggan.', 'Tarif belum termasuk domain. Shared dibayar tahunan di muka; Cloud dibayar bulanan. Kuota adalah alokasi layanan RUtusdev dan tetap tunduk pada batas provider. Peningkatan kapasitas berdasarkan metrik dan persetujuan pelanggan, bukan klaim unlimited.'],
+    seo: { title: 'Hosting Hemat & Cloud Bulanan — Harga | RUtusdev', desc: 'Shared Hemat Rp35.000/bulan, Shared Pro Rp65.000, Cloud Lite Rp75–99 rb, Cloud Business Rp299.000, Cloud Advanced Rp499.000, Cloud Dedicated mulai Rp750.000 per bulan + server.' },
   },
   {
-    slug: 'pemeliharaan', kind: 'price', no: '06', title: 'Pemeliharaan & dukungan', short: 'Pemeliharaan & dukungan', icon: 'shield',
-    headline: 'Rp75 rb – Rp350 rb/bln', summary: 'Pemeriksaan berkala, monitoring, backup, dan penanganan kendala agar website dan aplikasi tetap sehat setelah live.',
-    points: ['Basic, Business, Priority, Custom SLA', 'Monitoring dan pemeriksaan keamanan', 'Koordinasi pemulihan dan laporan ringkas'],
+    slug: 'pemeliharaan', kind: 'price', no: '06', title: 'Pemeliharaan & bantuan teknis', short: 'Pemeliharaan & dukungan', icon: 'shield',
+    headline: 'Rp250 rb – Rp1 jt/bln', summary: 'Paket bulanan dengan jatah jam kerja: pemeriksaan berkala, pembaruan keamanan, bantuan teknis, dan pengecekan backup agar website dan aplikasi tetap sehat setelah live.',
+    points: ['Basic 1 jam, Business 2 jam, Priority 4 jam per bulan', 'Balasan awal maks. 2 hari, 1 hari, atau 4 jam kerja', 'Di luar jatah Rp225.000/jam setelah persetujuan'],
     groups: [{ items: [
-      { n: 'Basic', lo: 75000, hi: 100000, per: '/bulan', d: 'Pemeriksaan dasar; monitoring ringan; bantuan teknis terbatas; pembaruan minor yang aman.' },
-      { n: 'Business', lo: 150000, hi: 200000, per: '/bulan', d: 'Monitoring berkala; pemeriksaan keamanan dasar; backup sesuai konfigurasi; dukungan lebih responsif.' },
-      { n: 'Priority', lo: 250000, hi: 350000, per: '/bulan', d: 'Prioritas penanganan; pemeriksaan lebih rutin; koordinasi pemulihan dan laporan ringkas.' },
-      { n: 'Custom', txt: 'Sesuai SLA', d: 'Untuk aplikasi kritis, jam dukungan khusus, target respons, dan kebutuhan operasional khusus.' },
+      { n: 'Pemeliharaan 1 jam — Basic', lo: 250000, per: '/bulan', d: 'Pengecekan sistem bulanan, pembaruan keamanan ringan, bantuan jam kerja; balasan awal maksimal 2 hari kerja.' },
+      { n: 'Pemeliharaan 2 jam — Business', lo: 500000, per: '/bulan', d: 'Basic + pemeriksaan log error, pengecekan backup bulanan, bantuan terjadwal; balasan awal maksimal 1 hari kerja.' },
+      { n: 'Pemeliharaan 4 jam — Priority', lo: 1000000, per: '/bulan', d: 'Business + prioritas antrean, uji pemulihan backup tiap 3 bulan, laporan ringkas; balasan awal maksimal 4 jam kerja.' },
+      { n: 'Pekerjaan di luar jatah', lo: 225000, per: '/jam', d: 'Perubahan desain, fitur baru, input konten, atau bantuan tanpa paket pemeliharaan; dikenakan setelah estimasi dan persetujuan.' },
     ] }],
-    notes: ['Pemeliharaan tidak mencakup pembuatan fitur baru, perubahan besar desain/alur, penambahan modul, migrasi besar, biaya layanan pihak ketiga, atau pekerjaan di luar ruang lingkup paket.'],
-    seo: { title: 'Maintenance Website & Aplikasi — Harga Bulanan | RUtusdev', desc: 'Paket maintenance Basic Rp75–100 rb, Business Rp150–200 rb, Priority Rp250–350 rb per bulan. Monitoring, keamanan dasar, dan dukungan teknis.' },
+    notes: ['Jatah jam berlaku pada bulan berjalan dan tidak diakumulasikan. Waktu respons adalah target balasan awal, bukan jaminan masalah selesai dalam periode tersebut.', 'Pemeliharaan tidak mencakup pembuatan fitur baru, perubahan besar desain/alur, penambahan modul, migrasi besar, biaya layanan pihak ketiga, atau pekerjaan di luar jatah jam paket.'],
+    seo: { title: 'Pemeliharaan Website & Aplikasi — Harga Bulanan | RUtusdev', desc: 'Pemeliharaan Basic Rp250.000, Business Rp500.000, Priority Rp1.000.000 per bulan dengan jatah jam kerja. Di luar jatah Rp225.000/jam.' },
   },
   {
     slug: 'layanan-tambahan', kind: 'price', no: '07', title: 'Layanan tambahan', short: 'Layanan tambahan', icon: 'plus',
-    headline: 'Mulai Rp100 rb', summary: 'Domain, migrasi, pelatihan admin, integrasi API, audit keamanan, hingga PWA — dipilih hanya saat dibutuhkan.',
-    points: ['Setup domain/DNS dan migrasi website', 'Audit keamanan mulai Rp750 rb', 'PWA mulai Rp3,5 jt'],
+    headline: 'Mulai Rp300 rb', summary: 'Modul tambahan, integrasi API/pembayaran/kurir, PWA, impor data awal, dan pelatihan admin — dipilih hanya saat dibutuhkan.',
+    points: ['Penambahan modul mulai Rp1,5 jt', 'Integrasi API/pembayaran/kurir Rp1,5–2,5 jt', 'PWA mulai Rp3,5 jt'],
     groups: [{ items: [
-      { n: 'Setup domain/DNS', lo: 100000, hi: 200000 },
-      { n: 'Migrasi website', lo: 250000, from: true },
-      { n: 'Input konten awal', txt: 'Berdasarkan jumlah/volume' },
-      { n: 'Pelatihan admin', lo: 250000, from: true },
-      { n: 'Integrasi API eksternal', lo: 1000000, from: true },
-      { n: 'Audit keamanan', lo: 750000, from: true },
-      { n: 'Modul tambahan', txt: 'Berdasarkan kompleksitas' },
-      { n: 'PWA (Progressive Web App)', lo: 3500000, from: true },
+      { n: 'Penambahan modul', lo: 1500000, from: true },
+      { n: 'Integrasi API / pembayaran / kurir', lo: 1500000, hi: 2500000 },
+      { n: 'PWA / versi instalasi ponsel', lo: 3500000, from: true },
+      { n: 'Impor dan pembersihan data awal', lo: 500000, from: true },
+      { n: 'Pelatihan admin daring 60 menit', lo: 300000, from: true },
     ] }],
-    notes: ['Domain tidak termasuk harga pengembangan. Domain idealnya didaftarkan atas nama dan akun pelanggan; biaya registrasi dan perpanjangan dibayar terpisah.'],
-    seo: { title: 'Layanan Tambahan Website: Domain, Migrasi, Audit, PWA | RUtusdev', desc: 'Setup domain/DNS, migrasi website, pelatihan admin, integrasi API, audit keamanan mulai Rp750.000, dan PWA mulai Rp3,5 juta.' },
+    notes: ['Domain dibayar terpisah dan idealnya didaftarkan atas nama dan akun pelanggan; biaya registrasi dan perpanjangan tidak termasuk harga pembuatan. Lisensi, email/SMS/WhatsApp API, payment gateway, dan layanan eksternal juga dibayar terpisah.'],
+    seo: { title: 'Layanan Tambahan Website & Aplikasi: Modul, Integrasi, PWA | RUtusdev', desc: 'Penambahan modul mulai Rp1,5 juta, integrasi API/pembayaran/kurir Rp1,5–2,5 juta, PWA mulai Rp3,5 juta, impor data awal Rp500.000, pelatihan admin Rp300.000.' },
   },
   {
-    slug: 'keamanan-garansi', kind: 'security', no: '08', title: 'Keamanan, garansi bug & tanggung jawab', short: 'Keamanan & garansi', icon: 'lock',
-    headline: 'Garansi bug 30 hari', summary: 'Keamanan dibangun sejak awal, dengan tanggung jawab teknis yang jelas dan batas jaminan yang jujur.',
-    points: ['Garansi perbaikan bug 30 hari kalender', 'Insiden akibat kesalahan kami ditangani tanpa biaya', 'Batas jaminan dijelaskan terbuka'],
+    slug: 'keamanan-garansi', kind: 'security', no: '08', title: 'Keamanan, garansi & tanggung jawab', short: 'Keamanan & garansi', icon: 'lock',
+    headline: 'Garansi perbaikan 30 hari', summary: 'Keamanan dibangun sejak awal, dengan tanggung jawab teknis yang jelas dan batas jaminan yang jujur.',
+    points: ['Garansi perbaikan fungsi 30 hari kalender setelah peluncuran', 'Insiden akibat kesalahan kami ditangani tanpa biaya', 'Batas jaminan dijelaskan terbuka'],
     groups: [],
     notes: [],
-    seo: { title: 'Jaminan Keamanan, Garansi Bug & Tanggung Jawab | RUtusdev', desc: 'Garansi bug 30 hari, penanganan insiden keamanan tanpa biaya bila akibat kesalahan implementasi, dan standar keamanan yang diterapkan RUtusdev.' },
+    seo: { title: 'Jaminan Keamanan, Garansi & Tanggung Jawab | RUtusdev', desc: 'Garansi perbaikan fungsi 30 hari kalender setelah peluncuran, penanganan insiden akibat kesalahan implementasi, dan standar keamanan yang diterapkan RUtusdev.' },
   },
   {
-    slug: 'ketentuan', kind: 'terms', no: '09', title: 'Ketentuan kerja sama & alur pengembangan', short: 'Ketentuan & alur kerja', icon: 'flow',
+    slug: 'ketentuan', kind: 'terms', no: '09', title: 'Ketentuan layanan, pembayaran & alur pemesanan', short: 'Ketentuan & alur kerja', icon: 'flow',
     headline: 'DP 50% · 30% · 20%', summary: 'Ruang lingkup, pembayaran, revisi, dan serah terima ditulis jelas sejak penawaran, sehingga Anda tahu apa yang dibayar dan dijamin.',
-    points: ['5 tahap: konsultasi sampai garansi', 'Pembayaran bertahap yang disarankan', 'Revisi dan serah terima tertulis'],
+    points: ['6 langkah: konsultasi sampai serah terima', 'Pembayaran bertahap 50% / 30% / 20%', 'Harga promo dengan komitmen Cloud 12 bulan'],
     groups: [],
     notes: [],
-    seo: { title: 'Ketentuan Kerja Sama, Pembayaran & Alur Pengembangan | RUtusdev', desc: 'Skema pembayaran 50% uang muka, 30% setelah demo, 20% sebelum serah terima. Alur konsultasi, penawaran, pengembangan, UAT, dan garansi.' },
+    seo: { title: 'Ketentuan Layanan, Pembayaran & Alur Pemesanan | RUtusdev', desc: 'Pembayaran 50% uang muka, 30% setelah demo, 20% pelunasan sebelum peluncuran ke domain utama. Alur 6 langkah, harga promo, kepemilikan data dan kode, serta garansi.' },
   },
 ];
 
-export const KATALOG_NOTE = 'Harga dalam Rupiah (IDR), merupakan estimasi penawaran awal. Harga final mengikuti analisis kebutuhan, konten, integrasi, jumlah pengguna, dan kompleksitas.';
+export const KATALOG_NOTE = 'Harga dalam Rupiah (IDR), merupakan panduan harga awal dan harga promo bagi pelanggan Cloud Lite, Business, atau Advanced dengan komitmen 12 bulan pertama. Harga final dapat berubah setelah analisis kebutuhan teknis dan persetujuan ruang lingkup.';
 
 export const PRINSIP: [string, string][] = [
-  ['Harga sesuai ruang lingkup', 'Harga berdasarkan kategori dan ruang lingkup yang disepakati. Tidak ada fitur tambahan di luar kesepakatan yang dianggap otomatis termasuk.'],
-  ['Keamanan sejak awal', 'Praktik coding aman, kontrol akses, validasi input, konfigurasi, dan pengujian sesuai jenis proyek.'],
-  ['Tanggung jawab teknis jelas', 'Bug atau insiden yang terbukti disebabkan kesalahan implementasi penyedia diperbaiki tanpa biaya tambahan sesuai ketentuan garansi.'],
-  ['Infrastruktur fleksibel', 'Website statis ringan dapat memakai layanan gratis sesuai kuota dan ketentuan penyedia; cloud berbayar hanya jika dibutuhkan.'],
+  ['Pembuatan terpisah dari biaya lain', 'Biaya pembuatan dipisahkan dari domain, hosting/cloud, dan pemeliharaan, sehingga Anda tahu apa yang dibayar.'],
+  ['Harga awal terjangkau, ruang lingkup jelas', 'Harga berdasarkan paket dan ruang lingkup yang disepakati tertulis. Tidak ada fitur di luar kesepakatan yang dianggap otomatis termasuk.'],
+  ['Infrastruktur sesuai kebutuhan', 'Infrastruktur berbayar dipilih sesuai kebutuhan teknis, bukan dipaksakan untuk semua website: shared hosting untuk website ringan, cloud terkelola untuk aplikasi dinamis.'],
+  ['Batas jaminan yang jelas', 'Garansi, target kapasitas, dan waktu respons dijelaskan terbuka; target bukan jaminan performa absolut.'],
 ];
 
-// Bagian 8 katalog
 export const KEAMANAN: [string, string][] = [
   ['Akun & akses', 'Hak akses berbasis peran; prinsip least privilege; pengamanan akun admin; tidak membagikan kredensial.'],
   ['Data & database', 'Validasi input; pembatasan akses data; penerapan RLS/otorisasi server bila relevan; pemisahan data pelanggan/tenant.'],
@@ -216,41 +217,43 @@ export const KEAMANAN: [string, string][] = [
   ['Rilis & pemeliharaan', 'Pemeriksaan dependency dan konfigurasi; pengujian fungsi utama; pembaruan keamanan yang kompatibel; backup dan uji pemulihan sesuai paket.'],
   ['Komunikasi insiden', 'Pemberitahuan kepada pelanggan; isolasi masalah; investigasi akar masalah; pemulihan dan catatan tindakan.'],
 ];
-export const KEAMANAN_NOTE = 'Kontrol yang digunakan menyesuaikan teknologi, risiko, dan paket. Audit penetrasi independen, sertifikasi, pemantauan SOC 24/7, WAF berbayar, serta disaster recovery tingkat enterprise tidak otomatis termasuk kecuali tertulis dalam kontrak.';
+export const KEAMANAN_NOTE = 'SSL bukan jaminan keamanan menyeluruh: pengamanan juga mencakup kontrol akses, pembaruan, backup, kredensial, dan praktik pengguna. Backup bukan pengganti ekspor data dan uji pemulihan. Kontrol yang digunakan menyesuaikan teknologi, risiko, dan paket. Audit penetrasi independen, sertifikasi, pemantauan SOC 24/7, WAF berbayar, serta disaster recovery tingkat enterprise tidak otomatis termasuk kecuali tertulis dalam kontrak.';
 
-// Bagian 9 katalog
 export const GARANSI: [string, string, string][] = [
-  ['A', 'Garansi bug setelah serah terima', 'Garansi perbaikan bug berlaku selama 30 hari kalender sejak serah terima/website dinyatakan live, kecuali proposal menyebut masa yang lebih panjang. Bug adalah fungsi yang tidak berjalan sesuai spesifikasi tertulis dan dapat direproduksi. Perbaikan bug yang berasal dari pekerjaan penyedia dilakukan tanpa biaya tambahan.'],
+  ['A', 'Garansi perbaikan fungsi', 'Garansi perbaikan fungsi berlaku 30 hari kalender setelah peluncuran untuk ketidaksesuaian terhadap ruang lingkup yang disepakati tertulis dan dapat direproduksi. Perbaikan atas pekerjaan penyedia dilakukan tanpa biaya tambahan. Garansi tidak mencakup fitur baru, perubahan oleh pihak lain, kelalaian pengelolaan akun, atau gangguan pihak ketiga.'],
   ['B', 'Jika website diretas atau terjadi insiden keamanan', 'Penyedia bertanggung jawab melakukan pemeriksaan dan penanganan tanpa biaya tambahan apabila investigasi menunjukkan insiden disebabkan oleh kesalahan kode, konfigurasi, kontrol akses, atau kelalaian implementasi yang menjadi tanggung jawab penyedia. Penanganan meliputi pembatasan dampak, perbaikan celah, pemulihan dari backup yang tersedia, dan pengujian ulang sesuai kondisi teknis.'],
-  ['C', 'Kewajiban penyedia', 'Menerima laporan; melakukan triase; menjelaskan temuan awal; memperbaiki penyebab yang berada dalam kendali penyedia; serta menyampaikan ringkasan tindakan. Target respons dan jam dukungan mengikuti paket/SLA yang disepakati. Jika tidak ada SLA tertulis, penanganan dilakukan pada jam kerja dengan prioritas berdasarkan tingkat dampak.'],
+  ['C', 'Kewajiban penyedia', 'Menerima laporan; melakukan triase; menjelaskan temuan awal; memperbaiki penyebab yang berada dalam kendali penyedia; serta menyampaikan ringkasan tindakan. Target waktu balasan awal mengikuti paket pemeliharaan yang dipilih (maks. 2 hari kerja, 1 hari kerja, atau 4 jam kerja). Tanpa paket pemeliharaan, bantuan dikenakan Rp225.000/jam setelah estimasi dan persetujuan.'],
   ['D', 'Kondisi yang tidak otomatis menjadi tanggung jawab penyedia', 'Insiden akibat password/OTP/API key pelanggan bocor; perangkat/email pelanggan diambil alih; tindakan pelanggan atau pihak lain; plugin/kode yang dipasang pihak lain; perubahan langsung di server/database tanpa persetujuan; layanan cloud/domain/provider pihak ketiga bermasalah; serangan yang mengeksploitasi celah baru pada layanan eksternal; atau force majeure. Penyedia tetap dapat membantu investigasi dan pemulihan, tetapi biaya pihak ketiga atau pekerjaan di luar kendali penyedia dapat ditagihkan setelah persetujuan pelanggan.'],
-  ['E', 'Batas jaminan yang jujur', 'Tidak ada sistem yang dapat dijamin 100% bebas dari peretasan, gangguan, kehilangan data, atau downtime. Jaminan ini adalah komitmen standar pengamanan, respons, dan perbaikan atas kesalahan yang menjadi tanggung jawab penyedia, bukan janji bahwa serangan tidak akan pernah terjadi. Pemulihan data bergantung pada keberadaan, kondisi, dan jadwal backup yang termasuk dalam paket.'],
+  ['E', 'Batas jaminan yang jujur', 'Tidak ada sistem yang dapat dijamin 100% bebas dari peretasan, gangguan, kehilangan data, atau downtime. Jaminan ini adalah komitmen standar pengamanan, respons, dan perbaikan atas kesalahan yang menjadi tanggung jawab penyedia, bukan janji bahwa serangan tidak akan pernah terjadi. Target respons dan kapasitas adalah target layanan, bukan jaminan. Pemulihan data bergantung pada keberadaan, kondisi, dan jadwal backup yang termasuk dalam paket.'],
 ];
 
-// Bagian 11 & 12 katalog
 export const KETENTUAN: string[] = [
-  'Biaya pengembangan dibayar satu kali sesuai ruang lingkup, spesifikasi, dan hasil akhir yang disepakati.',
-  'Domain tidak termasuk harga pengembangan. Domain idealnya didaftarkan atas nama dan akun pelanggan; biaya registrasi/perpanjangan dibayar terpisah.',
-  'Cloud/server berbayar hanya diterapkan apabila kebutuhan aplikasi melampaui kemampuan paket gratis atau membutuhkan resource/isolasi khusus.',
-  'Biaya pihak ketiga seperti payment gateway, WhatsApp API, email/SMS, peta, lisensi, dan layanan eksternal menjadi tanggungan pelanggan.',
-  'Revisi desain/konten dibatasi sesuai proposal. Perubahan kebutuhan atau fitur di luar ruang lingkup dihitung sebagai pekerjaan tambahan.',
-  'Source code, akses admin, dokumentasi, dan hak penggunaan/serah terima ditentukan secara tertulis dalam proposal.',
-  'Pelanggan wajib menjaga kerahasiaan akun, password, OTP, dan akses admin; menggunakan password kuat; serta memberi tahu penyedia jika ada dugaan kompromi.',
-  'Backup, frekuensi backup, retensi, lokasi penyimpanan, dan uji pemulihan harus dicantumkan pada paket/proposal. Backup bukan pengganti pengamanan akun pelanggan.',
-  'Garansi bug dan tanggung jawab keamanan berlaku sesuai bagian jaminan dan tidak menghapus kewajiban pelanggan menjaga akun serta menggunakan sistem sesuai petunjuk.',
+  'Harga di tabel adalah harga promo bagi pelanggan Cloud Lite, Business, atau Advanced dengan komitmen 12 bulan pertama. Pelanggan Shared Hemat/Pro atau tanpa komitmen 12 bulan memakai harga normal, yaitu 2 kali harga promo. Harga dan ruang lingkup final dikonfirmasi dalam penawaran tertulis.',
+  'Jika pelanggan mengakhiri langganan Cloud sebelum masa komitmen 12 bulan selesai, selisih diskon biaya pembuatan diselesaikan secara proporsional sesuai perjanjian/penawaran. Simulasi perhitungan diberikan sebelum persetujuan pelanggan.',
+  'Pengerjaan dimulai setelah fitur, jadwal, materi, dan kriteria penerimaan disetujui tertulis. Teks, foto, logo, dan materi final disediakan pelanggan.',
+  'Domain dibayar terpisah dan didaftarkan atas nama pelanggan untuk memperjelas kepemilikan dan perpanjangan.',
+  'Hosting dan cloud dipilih sesuai kebutuhan teknis. Shared dibayar tahunan di muka; Cloud dibayar bulanan. Kuota adalah alokasi layanan RUtusdev dan tetap tunduk pada batas provider. Peningkatan kapasitas hanya setelah persetujuan pelanggan, bukan klaim unlimited.',
+  'Pembayaran hosting/langganan melalui transfer bank ke rekening resmi RUtusdev. Bukti pembayaran diunggah melalui portal atau kanal resmi. Status layanan diperbarui setelah admin mencocokkan mutasi rekening; bukti transfer saja tidak otomatis mengaktifkan layanan.',
+  'Biaya pihak ketiga seperti domain, lisensi, email/SMS/WhatsApp API, payment gateway, dan layanan eksternal dibayar terpisah.',
+  'Di luar paket: fitur baru, perubahan alur setelah persetujuan, input massal, migrasi kompleks, desain ulang besar, dan biaya pihak ketiga. Pekerjaan tersebut dikenakan Rp225.000/jam atau sesuai penawaran setelah estimasi dan persetujuan.',
+  'Data usaha, database transaksi, daftar pelanggan, dan domain yang didaftarkan atas nama pelanggan merupakan milik pelanggan dan dapat diekspor sesuai mekanisme layanan. Paket standar memberikan hak pakai aplikasi selama layanan berjalan; kode inti tetap dimiliki RUtusdev kecuali ada kesepakatan pengalihan tertulis. Source code penuh dapat dinegosiasikan untuk proyek Custom.',
+  'Backup: jadwal dan retensi ditulis di penawaran. Backup bukan pengganti ekspor data dan uji pemulihan.',
+  'Garansi perbaikan fungsi 30 hari kalender setelah peluncuran berlaku untuk ketidaksesuaian terhadap ruang lingkup, dan tidak menghapus kewajiban pelanggan menjaga akun serta menggunakan sistem sesuai petunjuk.',
+  'Ruang lingkup yang dicantumkan secara tertulis dalam penawaran: jumlah halaman, modul, peran pengguna, laporan, integrasi, revisi, materi, dan jadwal.',
 ];
 export const PEMBAYARAN: [string, number, string][] = [
-  ['Uang muka', 50, 'Setelah penawaran dan ruang lingkup disetujui'],
-  ['Demo / staging', 30, 'Setelah fungsi utama dapat diuji'],
-  ['Pelunasan', 20, 'Sebelum serah terima dan publikasi final'],
+  ['Uang muka', 50, 'Saat proyek dimulai'],
+  ['Setelah demo', 30, 'Demo/uji coba sesuai ruang lingkup'],
+  ['Pelunasan', 20, 'Sebelum peluncuran ke domain utama'],
 ];
 export const ALUR: [string, string][] = [
-  ['Konsultasi', 'Identifikasi tujuan, pengguna, fitur, data, integrasi, dan kebutuhan hosting.'],
-  ['Penawaran', 'Ruang lingkup, harga, timeline, batas revisi, SLA, garansi, dan biaya pihak ketiga dituangkan tertulis.'],
-  ['Pengembangan', 'Pembuatan desain dan fungsi; demo bertahap; pengujian sesuai spesifikasi.'],
-  ['Uji & serah terima', 'UAT bersama pelanggan; perbaikan temuan; penyerahan akses/dokumentasi sesuai kesepakatan.'],
-  ['Garansi & pemeliharaan', 'Masa garansi bug; pemeliharaan berkala bila dipilih; penanganan insiden mengikuti ketentuan.'],
+  ['Konsultasi', 'Konsultasi kebutuhan dan pemetaan proses usaha.'],
+  ['Penawaran tertulis', 'Fitur, biaya, timeline, hosting, dan batas penggunaan ditulis jelas.'],
+  ['Persetujuan & uang muka', 'Persetujuan penawaran dan pembayaran uang muka 50%.'],
+  ['Pengerjaan, demo & pengujian', 'Pengerjaan, demo, dan pengujian bersama pelanggan (pembayaran 30%).'],
+  ['Pelunasan & peluncuran', 'Pelunasan 20% sebelum peluncuran ke domain utama.'],
+  ['Serah terima', 'Serah terima, panduan penggunaan, dan layanan lanjutan bila dipilih.'],
 ];
-export const KATALOG_CLOSING = 'Dokumen ini merupakan katalog harga dan ketentuan awal. Perjanjian kerja/proposal proyek menjadi dokumen acuan final apabila terdapat rincian yang lebih spesifik.';
+export const KATALOG_CLOSING = 'Katalog ini merupakan panduan harga awal. Harga final dapat berubah setelah analisis kebutuhan teknis dan persetujuan ruang lingkup. Target kapasitas adalah batas layanan yang disepakati, bukan jaminan performa absolut. Penawaran tertulis menjadi dokumen acuan final.';
 
 export const katalogBySlug = (s: string) => KATALOG.find(k => k.slug === s);

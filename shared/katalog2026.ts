@@ -1,6 +1,6 @@
 // Data harga & layanan dari PDF "Katalog Layanan & Daftar Harga — Revisi 2026". Murni data (tanpa React/DOM/Worker).
 // Dipakai halaman panduan /jasa/jasa-pembuatan-website-aplikasi-cloud-hosting. Bila katalog diperbarui, ubah angka di sini.
-// Catatan: shared/katalog.ts (halaman /layanan & kartu landing) masih memakai skema harga lama dan belum disamakan dengan berkas ini.
+// Catatan: shared/katalog.ts (halaman /layanan & kartu landing) sudah disamakan dengan berkas ini; ubah kedua berkas bersamaan bila katalog berubah.
 
 // [paket, biaya pembuatan awal, hosting disarankan/minimum, cakupan standar]
 export const WEB_PROFIL: string[][] = [

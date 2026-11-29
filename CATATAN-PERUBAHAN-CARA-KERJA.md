@@ -16,5 +16,5 @@ DIUBAH
 
 CATATAN ISI
 - Angka di halaman ini mengikuti PDF "Katalog Layanan & Daftar Harga Revisi 2026" (mis. Cloud Business Rp299.000, Advanced Rp499.000, pemeliharaan Rp250.000/500.000/1.000.000).
-- shared/katalog.ts dan worker/panduanCloud.ts MASIH memuat angka lama (Cloud Business Rp125.000, Advanced Rp200.000, pemeliharaan Rp75–350 rb). Samakan sebelum rilis agar halaman tidak saling bertentangan.
+- (Sudah diselesaikan: shared/katalog.ts dan panduan cloud kini memakai angka katalog 2026, lihat CATATAN-PERUBAHAN-HARGA-2026.md.)
 - Skema bayar 50/30/20 di halaman ini diambil dari PEMBAYARAN di shared/katalog.ts (sudah sama dengan PDF).

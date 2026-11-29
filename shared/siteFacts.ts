@@ -8,12 +8,12 @@ export const STEPS: [string, string][] = [
 ];
 export const STACK = ['React', 'Vite', 'TypeScript', 'Cloudflare Workers', 'Supabase', 'R2'];
 export const PACKAGES = [
-  { n: 'Mulai', pr: 'Rp300.000 – Rp1.250.000', d: 'Landing page satu halaman, formulir konsultasi, dan SEO dasar. Cocok untuk memvalidasi ide dengan cepat. Company profile dan katalog produk tersedia mulai Rp1.000.000.', href: '/layanan/website-statis' },
-  { n: 'Studio', pr: 'Rp2.000.000 – Rp8.000.000', d: 'Website + CMS: layanan, portofolio, artikel, dan data yang bisa Anda kelola sendiri lewat panel admin, dari login sederhana sampai multi-role dan laporan.', href: '/layanan/website-dinamis' },
-  { n: 'Custom', pr: 'Rp1.000.000 – Rp12.000.000', d: 'Aplikasi web: absensi, pendaftaran online, inventaris, keuangan, CRM, sekolah, LMS, hingga sistem custom (Rp8–15 juta+). Harga mengikuti kompleksitas dan fitur. Toko online mulai Rp3.000.000.', href: '/layanan/aplikasi-web' },
+  { n: 'Mulai', pr: 'Rp375.000 – Rp1.750.000', d: 'Landing page (mulai Rp375.000 dan Rp750.000), company profile (mulai Rp1.250.000), company profile Pro dan katalog produk (mulai Rp1.750.000). Responsif, ruang lingkup dan jumlah revisi jelas.', href: '/layanan/website-statis' },
+  { n: 'Studio', pr: 'Rp2.000.000 – Rp5.000.000', d: 'Website + panel admin: blog/portal berita, website sekolah, dan Dynamic Basic, Business, hingga Professional (multi-akun, hak akses berbasis peran, ekspor data). Toko online mulai Rp2.500.000.', href: '/layanan/website-dinamis' },
+  { n: 'Custom', pr: 'Rp4.000.000 – Rp20.000.000', d: 'Aplikasi web: absensi, pendaftaran online, inventaris, keuangan/CRM/bengkel, sistem informasi sekolah, LMS, hingga aplikasi web custom (mulai Rp20 juta). Harga final setelah analisis modul, alur kerja, integrasi, dan keamanan.', href: '/layanan/aplikasi-web' },
 ];
-// Biaya berulang opsional (dari katalog): cloud/server dan pemeliharaan.
-export const RECURRING = ['Cloud: Rp0 (website ringan) hingga Rp350.000+/bulan', 'Pemeliharaan: Rp75.000 – Rp350.000/bulan', 'Domain dibeli terpisah atas nama Anda'];
+// Biaya berulang (dari katalog 2026): hosting/cloud dan pemeliharaan.
+export const RECURRING = ['Hosting: Shared Hemat Rp35.000/bln hingga Cloud Advanced Rp499.000/bln (Cloud Dedicated mulai Rp750.000/bln + server)', 'Pemeliharaan: Rp250.000 – Rp1.000.000/bulan (jatah 1–4 jam)', 'Domain dibeli terpisah atas nama Anda'];
 export const SECURITY_POINTS = [
   'Akses data ditolak secara bawaan (RLS)',
   'Turnstile dan honeypot di formulir',

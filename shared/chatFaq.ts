@@ -4,7 +4,7 @@
 //  - Worker (worker/chat.ts): jawaban cadangan bila Workers AI mati, kuota habis, atau error.
 // Jawaban hanya memuat angka harga dari katalog resmi (shared/katalog.ts, estimasi awal) dan tidak menjanjikan durasi atau hal lain yang tidak tertulis di situs.
 import { PACKAGES, RECURRING, REPLY_TIME, SECURITY_POINTS, SERVICE_KINDS, STACK, STEPS, CONTACT } from './siteFacts';
-import { KATALOG, KATALOG_NOTE } from './katalog';
+import { KATALOG, KATALOG_NOTE, ALUR } from './katalog';
 
 export interface ChatContext { wa: string; email: string; services: string[] }
 // boost: pengali skor. Kata niat (harga, durasi) harus mengalahkan kata topik (website, aplikasi) yang sering ikut muncul di kalimat yang sama.
@@ -26,12 +26,12 @@ export function buildChatFaqs(ctx: ChatContext): ChatFaq[] {
     },
     {
       id: 'paket', q: 'Paket yang tersedia',
-      a: `Ada tiga paket indikatif:\n${PACKAGES.map(p => `• ${p.n} (${p.pr}): ${p.d}`).join('\n')}\n\nPaket bisa disesuaikan setelah diskusi kebutuhan. Rincian lengkap ada di halaman /layanan.`,
+      a: `Ada tiga paket indikatif (harga mulai):\n${PACKAGES.map(p => `• ${p.n} (${p.pr}): ${p.d}`).join('\n')}\n\nPaket bisa disesuaikan setelah diskusi kebutuhan. Rincian lengkap ada di halaman /layanan.`,
       keywords: ['paket', 'pilihan', 'mulai studio', 'studio', 'cms', 'perbedaan', 'jenis'],
     },
     {
       id: 'harga', q: 'Berapa biayanya?',
-      a: `Estimasi awal dari katalog:\n${KATALOG.filter(k => k.kind === 'price').map(k => `• ${k.short}: ${k.headline}`).join('\n')}\n\n${KATALOG_NOTE} Rincian per paket ada di halaman /layanan. Untuk penawaran resmi, kirim ringkasan kebutuhan lewat formulir Kontak${ctx.wa ? ' atau WhatsApp' : ''}.`,
+      a: `Harga awal dari katalog 2026 (promo untuk Cloud dengan komitmen 12 bulan; tanpa komitmen harga normal 2 kali):\n${KATALOG.filter(k => k.kind === 'price').map(k => `• ${k.short}: ${k.headline}`).join('\n')}\n\n${KATALOG_NOTE} Rincian per paket ada di halaman /layanan. Untuk penawaran resmi, kirim ringkasan kebutuhan lewat formulir Kontak${ctx.wa ? ' atau WhatsApp' : ''}.`,
       keywords: ['harga', 'biaya', 'tarif', 'bayar', 'pembayaran', 'berapa', 'murah', 'mahal', 'budget', 'anggaran', 'penawaran', 'quotation', 'invoice', 'faktur', ' dp '],
       boost: 1.6,
     },
@@ -43,7 +43,7 @@ export function buildChatFaqs(ctx: ChatContext): ChatFaq[] {
     },
     {
       id: 'proses', q: 'Bagaimana proses kerjanya?',
-      a: `Alurnya ${STEPS.length} tahap:\n${STEPS.map(([b, p], i) => `${i + 1}. ${b}: ${p}`).join('\n')}`,
+      a: `Alur pemesanan ${ALUR.length} langkah:\n${ALUR.map(([b, d], i) => `${i + 1}. ${b}: ${d}`).join('\n')}\n\nPembangunannya sendiri melewati ${STEPS.length} tahap:\n${STEPS.map(([b, p], i) => `${i + 1}. ${b}: ${p}`).join('\n')}`,
       keywords: ['proses', 'alur', 'alur kerja', 'proses kerja', 'tahap', 'tahapan', 'cara kerja', 'langkah', 'workflow', 'konsultasi', 'desain', 'peluncuran', 'rilis'],
     },
     {
@@ -58,12 +58,12 @@ export function buildChatFaqs(ctx: ChatContext): ChatFaq[] {
     },
     {
       id: 'keamanan', q: 'Bagaimana soal keamanan?',
-      a: `Praktik keamanan yang diterapkan:\n${SECURITY_POINTS.map(s => `• ${s}`).join('\n')}\n\nGaransi perbaikan bug berlaku 30 hari kalender sejak website live. Insiden akibat kesalahan implementasi dari kami ditangani tanpa biaya tambahan. Tidak ada sistem yang bisa dijamin 100% bebas peretasan. Rincian ada di /layanan/keamanan-garansi.`,
+      a: `Praktik keamanan yang diterapkan:\n${SECURITY_POINTS.map(s => `• ${s}`).join('\n')}\n\nGaransi perbaikan fungsi berlaku 30 hari kalender setelah peluncuran untuk ketidaksesuaian terhadap ruang lingkup. Insiden akibat kesalahan implementasi dari kami ditangani tanpa biaya tambahan. Tidak ada sistem yang bisa dijamin 100% bebas peretasan. Rincian ada di /layanan/keamanan-garansi.`,
       keywords: ['garansi', 'diretas', 'peretasan', 'hack', ' aman ', 'amankah', 'datanya', 'keamanan', 'security', 'rls', 'turnstile', 'captcha', 'spam', 'bot', 'rahasia', 'data saya', 'privasi', 'backup', 'cadangan'],
     },
     {
       id: 'berulang', q: 'Biaya bulanan & domain',
-      a: `Biaya berulang bersifat opsional:\n${RECURRING.map(r => `• ${r}`).join('\n')}\n\nBiaya pihak ketiga (payment gateway, WhatsApp API, SMS) dibayar sesuai tagihan penyedia.`,
+      a: `Biaya berulang:\n${RECURRING.map(r => `• ${r}`).join('\n')}\n\nPekerjaan di luar jatah pemeliharaan Rp225.000/jam setelah persetujuan. Biaya pihak ketiga (lisensi, payment gateway, WhatsApp/email/SMS API) dibayar sesuai tagihan penyedia.`,
       keywords: ['bulanan', 'per bulan', 'cloud', 'server', 'maintenance', 'pemeliharaan', 'perawatan', 'domain', 'hosting', 'perpanjang'],
       boost: 1.3,
     },

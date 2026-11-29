@@ -20,6 +20,6 @@ DIUBAH
 - worker/caraKerja.ts      CARA_PATH kini dari shared/caraKerjaMeta.ts (perilaku sama)
 
 CATATAN
-- shared/katalog.ts (halaman /layanan/* dan kartu landing) MASIH memakai skema harga lama (mis. Cloud Business Rp125.000, Landing Page Basic Rp300–500 rb) dan belum disamakan dengan PDF 2026. Halaman panduan dan /cara-kerja sekarang mengikuti PDF, jadi dua bagian itu saling bertentangan sampai katalog.ts diperbarui.
+- (Sudah diselesaikan: shared/katalog.ts kini memakai skema harga katalog 2026, lihat CATATAN-PERUBAHAN-HARGA-2026.md.)
 - Angka hosting juga ada di worker/caraKerja.ts (HOSTING_SPEC); idealnya diganti memakai shared/katalog2026.ts agar tidak ada dua salinan.
 - Kuota "kunjungan/bulan" dan "jumlah akun" dihapus dari panduan karena tidak ada di PDF 2026 (PDF hanya menyebut target pengguna bersamaan, database, file, email, dan backup).
