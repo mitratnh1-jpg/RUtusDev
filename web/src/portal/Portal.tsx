@@ -30,8 +30,9 @@ export default function Portal() {
   return (
     <div className="pt">
       <header className="pt-top">
-        <a href="/" className="pt-logo">RUtus<i>dev</i></a>
-        {authed && !isPublic && <nav aria-label="Portal">{NAV.map(([p, l]) => <a key={p} href={p} className={path === p ? 'on' : ''} onClick={e => { e.preventDefault(); go(p); }}>{l}</a>)}<button onClick={logout}>Keluar</button></nav>}
+        <a href="/" className="pt-logo"><img src="/logo-mark.svg" alt="" width="32" height="22" />RUtusdev</a>
+        {authed && !isPublic && <nav aria-label="Portal">{NAV.map(([p, l]) => <a key={p} href={p} className={path === p ? 'on' : ''} aria-current={path === p ? 'page' : undefined} onClick={e => { e.preventDefault(); go(p); }}>{l}</a>)}</nav>}
+        {authed && !isPublic && <button className="pt-out" onClick={logout}>Keluar</button>}
       </header>
       <main className="pt-main">{body}</main>
     </div>

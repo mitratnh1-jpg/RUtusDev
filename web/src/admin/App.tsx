@@ -52,7 +52,7 @@ export default function App() {
       <header className="top">
         <div className="tl">
           <button className="ib menu" onClick={() => setDrawer(!drawer)} aria-label="Menu">{<Icon n={drawer ? 'x' : 'menu'} s={20} />}</button>
-          <div className="brand"><span className="logo">R</span><b>RUtus<i>dev</i></b></div>
+          <div className="brand"><img className="logo" src="/logo-mark.svg" alt="" width="32" height="22" /><b>RUtusdev</b></div>
           <span className="sub">Dashboard Administrator</span>
         </div>
         <div className="tr">

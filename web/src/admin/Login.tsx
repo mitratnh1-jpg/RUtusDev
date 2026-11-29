@@ -66,6 +66,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
     <div className="lw">
       <div className="ac">
         <div className="ah">
+          <img src="/logo-mark-light.svg" alt="RUtusdev" width="52" height="36" />
           <span className="pill">Sistem Manajemen RUtusdev</span>
           <h2>{head[0]}</h2><p>{head[1]}</p>
         </div>

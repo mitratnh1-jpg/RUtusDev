@@ -34,7 +34,10 @@ export function Dashboard({ name, go }: { name: string; go: (p: string) => void 
   const cur = use.d ? (use.d.rows as Row[]).filter(r => String(r.period_month).slice(0, 7) === use.d!.month) : [];
   return (
     <>
-      <h1>Halo, {name}</h1>
+      <div className="pt-hero">
+        <div><h1>Halo, {name}</h1><p>Pantau langganan, pemakaian, dan tagihan layanan Anda.</p></div>
+        <button className="btn btn-blue" onClick={() => go('/portal/paket')}>Lihat paket</button>
+      </div>
       {due.length > 0 && <p className="pt-note warn">Ada {due.length} tagihan belum lunas (total {rp(due.reduce((a, i) => a + Number(i.amount) - Number(i.paid_amount), 0))}). <a href="/portal/tagihan" onClick={e => { e.preventDefault(); go('/portal/tagihan'); }}>Lihat tagihan</a></p>}
       <h2>Langganan</h2>
       <Load err={subs.err} ok={!!subs.d}>
