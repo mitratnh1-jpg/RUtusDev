@@ -33,3 +33,6 @@ File yang berubah (timpa ke proyek, struktur folder sama; wrangler.jsonc/env tid
 ## Peta tiruan di globe
 - Benua (Amerika, Greenland, Eropa, Afrika, Asia, Australia, Jepang, Inggris, Madagaskar, Sumatra, Kalimantan) disederhanakan jadi poligon kasar di Swarm.tsx, lalu dijadikan titik-titik daratan berwarna biru muda di permukaan bola.
 - Peta ikut berputar (timur ke kanan, utara di atas); sisi belakang redup. Saat ditekan peta meredup sementara logo memencar, lalu kembali. Berlaku di Hero dan kartu "Bersama klien".
+
+## Penyesuaian globe Hero (PC/tablet)
+- Opasitas globe di Hero 30% di semua layar (PC, tablet, HP), ukuran tidak diubah, posisi di tengah. Pengaturan ada di Swarm.tsx (AL).

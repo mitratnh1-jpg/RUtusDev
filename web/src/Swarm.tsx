@@ -70,7 +70,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
     let wire: Float32Array[] = [], wproj: Float32Array[] = [];
     const m = { x: 0, y: 0 };
     const rings: { x: number; y: number; t: number }[] = [];
-    const AL = hero ? 0.6 : 1;                                             // pengali opasitas keseluruhan
+    let AL = hero ? 0.6 : 1;                                               // pengali opasitas keseluruhan (Hero: 30% di semua layar)
     let lastY = scrollY, kick = 0;
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
     const T = [0, 0, 0];
@@ -84,7 +84,8 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
     const build = () => {
       const wide = w >= 761;
       R = hero ? Math.min(w * (wide ? 0.22 : 0.4), h * 0.3) : Math.min(w, h) * 0.36; F = R * 4.2;
-      cx = hero ? w * (wide ? 0.73 : 0.5) : w / 2; cy = hero ? h * (wide ? 0.42 : 0.4) : h / 2;
+      AL = hero ? 0.3 : 1;
+      cx = w / 2; cy = hero ? h * (wide ? 0.42 : 0.4) : h / 2;
       const ns = Math.round(Math.min(hero ? 110 : 90, Math.max(30, (R * R) / 190)));
       const base = Math.min(hero ? 22 : 19, Math.max(9, R * 0.16));
       const bands = 7, lats: number[] = [], cos: number[] = [];

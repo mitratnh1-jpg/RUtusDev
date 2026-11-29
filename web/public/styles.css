@@ -1517,4 +1517,3 @@ button:focus-visible, a:focus-visible {
 .hero{touch-action:pan-y;-webkit-touch-callout:none}
 .hero.swarm-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .hero .badge,.hero h1,.hero .lead{text-shadow:0 1px 20px rgba(8,11,20,.75),0 0 2px rgba(8,11,20,.35)}
-@media(max-width:760px){.hero .swarm{opacity:.85}}
