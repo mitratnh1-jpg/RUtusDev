@@ -9,6 +9,7 @@ import Security from './Security';
 import { Pipeline, Media, Settings } from './Views';
 import { Icon, TAB_ICON, NAV_GROUPS } from './icons';
 import type { Can, Me } from './types';
+import { LogoLoader } from '../Loader';
 
 export default function App() {
   const [authed, setAuthed] = useState(hasSession());
@@ -23,7 +24,7 @@ export default function App() {
   useEffect(() => { if (authed) load(); }, [authed, load]);
 
   if (!authed) return <Login onDone={() => setAuthed(true)} />;
-  if (!me) return <main className="solo">{err ? <p className="err">{err}</p> : <p className="dim">Memuat…</p>}{err && <button className="g" onClick={logout}>Keluar</button>}</main>;
+  if (!me) return <main className="solo">{err ? <p className="err">{err}</p> : <LogoLoader mode="screen" size={120} />}{err && <button className="g" onClick={logout}>Keluar</button>}</main>;
 
   const can: Can = (g, l) => (me.perm?.[g] || '').includes(l);
   const mustMfa = !!me.mfa?.required && !me.mfa.enabled; // server hanya mengizinkan tab Keamanan sampai MFA aktif

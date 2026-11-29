@@ -9,6 +9,7 @@ import type { Env } from './index';
 import { sendMail as brevoMail } from './mail';
 import { runBilling, AUTO } from './lifecycle';
 import { METRICS, METRIC_KEYS, LIMIT_FLAGS, PASSWORD_MIN, PASSWORD_MAX, BANK, INVOICE_DUE_DAYS, PROOF_MAX_BYTES, needsReview } from '../shared/billing';
+import { CATALOG_PLANS, LEGACY_PRICE, RETIRED_CODES } from '../shared/plansKatalog';
 
 type RL = { limit(o: { key: string }): Promise<{ success: boolean }> } | undefined;
 export interface Deps {
@@ -56,6 +57,29 @@ async function q<T = Row>(env: Env, d: Deps, path: string): Promise<T[] | null> 
   if (!r || !r.ok) return null;
   const x = await r.json().catch(() => null);
   return Array.isArray(x) ? (x as T[]) : null;
+}
+
+// Menyamakan tabel plans dengan katalog 2026 (shared/plansKatalog.ts) tanpa migration manual. Dijalankan sekali per isolate Worker:
+//  - kode paket yang belum ada → ditambahkan;
+//  - paket bawaan lama yang harganya belum pernah diubah admin (125.000 / 200.000 / 350.000) → diperbarui ke harga katalog;
+//  - Cloud Basic & Custom Server bawaan (Rp0) → dinonaktifkan.
+// Harga yang sudah diubah admin di tab Paket TIDAK ditimpa. Langganan/pesanan lama aman karena memakai snapshot nominal.
+let planSync: Promise<void> | null = null;
+function syncCatalogPlans(env: Env, d: Deps): Promise<void> {
+  if (planSync) return planSync;
+  planSync = (async () => {
+    const rows = await q<Row>(env, d, 'plans?select=id,code,price_monthly,is_active&limit=200');
+    if (!rows) throw new Error('plans_unreadable');
+    const by = new Map(rows.map(r => [String(r.code), r]));
+    for (const p of CATALOG_PLANS) {
+      const cur = by.get(p.code);
+      if (!cur) await d.sb(env, 'plans?on_conflict=code', { method: 'POST', headers: { Prefer: 'return=minimal,resolution=ignore-duplicates' }, body: JSON.stringify({ ...p, is_active: true }) });
+      else if (LEGACY_PRICE[p.code] === Number(cur.price_monthly))
+        await d.sb(env, `plans?id=eq.${cur.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ name: p.name, category: p.category, description: p.description, price_monthly: p.price_monthly, sort_order: p.sort_order, limits: p.limits }) });
+    }
+    for (const code of RETIRED_CODES) { const cur = by.get(code); if (cur && cur.is_active && Number(cur.price_monthly) === 0) await d.sb(env, `plans?id=eq.${cur.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ is_active: false }) }); }
+  })().catch(() => { planSync = null; });
+  return planSync;
 }
 const authAdmin = (env: Env, path: string, init: RequestInit = {}) =>
   fetch(`${env.SUPABASE_URL}/auth/v1/admin/${path}`, { ...init, headers: { ...keyHdr(env.SUPABASE_SERVICE_ROLE_KEY), 'Content-Type': 'application/json' } });
@@ -358,6 +382,7 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
   if (what === 'reset' && M === 'POST') return reset(req, env, d);
   if (what === 'plans' && M === 'GET') {
     if (await d.overLimit(env.RATE_LIMITER_CUSTOMER, ip(req), 'capi', 120)) return d.json({ error: 'rate_limited' }, 429);
+    await syncCatalogPlans(env, d);
     const rows = await q(env, d, 'plans?is_active=eq.true&select=id,code,name,category,description,price_monthly,limits&order=sort_order.asc');
     return rows ? d.json(rows, 200, { 'Cache-Control': 'public, max-age=60' }) : d.json({ error: 'server' }, 502);
   }
@@ -381,6 +406,7 @@ export async function customerApi(req: Request, env: Env, parts: string[], d: De
     const b = await readJson(req, 3000); if (!b) return d.json({ error: 'bad_json' }, 400);
     const planId = d.clean(b.plan_id, 40); if (!UUID.test(planId)) return d.json({ error: 'invalid' }, 422);
     // Browser hanya mengirim plan_id (+ catatan). Harga dibaca dari tabel plans; status awal selalu pending_review.
+    await syncCatalogPlans(env, d);
     const plan = await q<Row>(env, d, `plans?id=eq.${planId}&is_active=eq.true&select=id,name,price_monthly,limits&limit=1`);
     if (plan === null) return d.json({ error: 'server' }, 502);
     if (!plan[0]) return d.json({ error: 'plan_unavailable' }, 404);
@@ -508,7 +534,7 @@ export async function billingAdmin(req: Request, env: Env, d: Deps, me: { id: st
   }
 
   if (table === 'plans') {
-    if (M === 'GET') return list(env, d, url, 'plans?select=*&order=sort_order.asc');
+    if (M === 'GET') { await syncCatalogPlans(env, d); return list(env, d, url, 'plans?select=*&order=sort_order.asc'); }
     if (M !== 'POST' && M !== 'PATCH') return d.json({ error: 'method' }, 405);
     if (M === 'PATCH' && !id) return d.json({ error: 'bad_id' }, 400);
     const b = await readJson(req, 6000); if (!b) return d.json({ error: 'bad_json' }, 400);

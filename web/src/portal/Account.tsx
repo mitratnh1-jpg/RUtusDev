@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { get, post, errText, rp, tgl, fmtQty } from './api';
 import { METRICS, ORDER_STATUS, SUB_STATUS, INV_STATUS, USAGE_THRESHOLDS, needsReview, INVOICE_DUE_DAYS } from '../../../shared/billing';
 import { PayPanel, Steps } from './Pay';
+import { LogoLoader } from '../Loader';
+import { PRICE_RANGE_TO } from '../../../shared/plansKatalog';
 
 type Row = Record<string, any>;
 // Memuat data sekali; menampilkan pesan galat yang jelas bila migration belum dijalankan / server bermasalah.
@@ -12,8 +14,8 @@ function useData<T>(path: string, deps: unknown[] = []): { d: T | null; err: str
 }
 const Chip = ({ tone, children }: { tone: string; children: string }) => <span className={'pt-chip ' + tone}>{children}</span>;
 const tone = (s: string) => (['active', 'paid', 'approved'].includes(s) ? 'ok' : ['rejected', 'cancelled', 'void', 'overdue', 'suspended', 'past_due', 'expired'].includes(s) ? 'bad' : 'warn');
-const priceText = (p: Row) => (p.limits?.quote_only && !Number(p.price_monthly) ? 'Penawaran khusus' : Number(p.price_monthly) === 0 ? 'Rp0' : (p.limits?.from ? 'Mulai ' : '') + rp(p.price_monthly) + '/bulan');
-const Load = ({ err, ok, children }: { err: string; ok: boolean; children: ReactNode }) => err ? <p className="pt-err">{err}</p> : ok ? <>{children}</> : <p className="pt-sub">Memuat…</p>;
+const priceText = (p: Row) => (p.limits?.quote_only && !Number(p.price_monthly) ? 'Penawaran khusus' : Number(p.price_monthly) === 0 ? 'Rp0' : PRICE_RANGE_TO[p.code] ? rp(p.price_monthly) + ' – ' + rp(PRICE_RANGE_TO[p.code]) + '/bulan' : (p.limits?.from ? 'Mulai ' : '') + rp(p.price_monthly) + '/bulan');
+const Load = ({ err, ok, children }: { err: string; ok: boolean; children: ReactNode }) => err ? <p className="pt-err">{err}</p> : ok ? <>{children}</> : <LogoLoader />;
 
 function Meter({ k, qty, unit, limit, source, at }: { k: string; qty: number; unit: string; limit?: number; source?: string; at?: string }) {
   const pct = limit ? Math.min(100, (100 * qty) / limit) : null, lvl = pct === null ? '' : pct >= USAGE_THRESHOLDS[2] ? 'bad' : pct >= USAGE_THRESHOLDS[1] ? 'warn' : pct >= USAGE_THRESHOLDS[0] ? 'info' : '';
@@ -90,6 +92,7 @@ export function Plans({ go }: { go: (p: string) => void }) {
             </> : <button className="btn btn-blue" onClick={() => { setSel(p.id); setMsg(''); setErr(''); }}>Pesan paket</button>}
           </div>))}</div>
         <p className="pt-sm">Harga "mulai dari" dan penawaran khusus dikonfirmasi admin. Aktivasi dilakukan setelah pembayaran diverifikasi. Pembayaran tidak otomatis ditagih.</p>
+        <p className="pt-sm">Harga paket mengikuti Katalog Layanan &amp; Daftar Harga RUtusdev Revisi 2026 dan belum termasuk domain. Shared Hemat (Rp35.000/bln, Rp420.000/tahun) dan Shared Pro (Rp65.000/bln, Rp780.000/tahun) dibayar tahunan di muka; pesan lewat admin. Pekerjaan di luar jatah pemeliharaan Rp225.000/jam setelah estimasi dan persetujuan. Kuota dan angka pengguna bersamaan adalah target layanan, bukan jaminan.</p>
       </Load>
     </>
   );

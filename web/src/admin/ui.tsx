@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { errMsg } from './api';
+import { LogoLoader } from '../Loader';
 
 export function Pager({ page, total, per, onPage }: { page: number; total: number; per: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / per));
@@ -26,4 +27,4 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | n
 }
 
 export const Status = ({ err, loading }: { err: string; loading: boolean }): ReactNode =>
-  err ? <p className="err">{err}</p> : loading ? <p>Memuat…</p> : null;
+  err ? <p className="err">{err}</p> : loading ? <LogoLoader /> : null;

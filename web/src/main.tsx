@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { LogoLoader } from './Loader';
 // Portal pelanggan dimuat terpisah (lazy) agar tidak menambah ukuran bundel halaman publik.
 const Portal = lazy(() => import('./portal/Portal'));
 const isPortal = /^\/portal(\/|$)/.test(location.pathname);
@@ -15,4 +16,4 @@ if (beacon && /^[a-f0-9]{32}$/i.test(beacon)) {
   document.head.appendChild(s);
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{isPortal ? <Suspense fallback={null}><Portal /></Suspense> : <App />}</StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{isPortal ? <Suspense fallback={<LogoLoader mode="screen" size={120} />}><Portal /></Suspense> : <App />}</StrictMode>);
