@@ -148,7 +148,7 @@ export const REGIONS: Region[] = [
     lead: 'Web developer untuk penginapan, sekolah, desa, dan instansi di Banjarnegara yang membutuhkan website resmi dan sistem informasi yang mudah dipakai.',
     svcs: [
       { t: 'Website penginapan Dieng Banjarnegara', d: 'Informasi kamar, lokasi, dan pemesanan langsung bagi tamu yang mencari penginapan di Dieng.' },
-      { t: 'Web sekolah & PPDB', d: 'Profil sekolah, berita, dan pendaftaran peserta didik baru secara online.' },
+      { t: 'Web sekolah & PPDB', d: 'Profil sekolah, berita, dan pendaftaran murid baru secara online.' },
       { t: 'Website desa & instansi', d: 'Profil, layanan, berita, dan transparansi informasi untuk masyarakat.' },
       { t: 'Sistem informasi custom', d: 'Pendataan, laporan, dan alur kerja yang disesuaikan dengan kebutuhan lembaga.' },
       { t: 'Aplikasi android', d: 'Aplikasi mobile untuk layanan pelanggan, anggota, atau petugas lapangan.' },

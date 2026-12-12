@@ -119,8 +119,8 @@ export function panduanCloud(origin: string) {
     note('Kapasitas aktual ditentukan melalui analisis dan pengujian beban. Harga mulai Rp750.000 per bulan bukan berarti seluruh kebutuhan server besar sudah termasuk tanpa batas; biaya server dihitung berdasarkan spesifikasi aktual.'),
 
     h2('pengguna-bersamaan', 'Mengapa Jumlah Pengguna Bersamaan Lebih Penting daripada Jumlah Akun?'),
-    p('Sebagai contoh, sebuah aplikasi sekolah memiliki 1.500 akun siswa, 100 akun guru, dan 10 akun admin. Apakah aplikasi tersebut otomatis membutuhkan server besar? Belum tentu.'),
-    p('Jika sebagian besar siswa hanya membuka aplikasi pada waktu berbeda, beban server dapat relatif ringan. Namun, apabila 1.000 siswa melakukan login dan mengirim data absensi pada menit yang sama, beban backend dan database dapat meningkat tajam.'),
+    p('Sebagai contoh, sebuah aplikasi sekolah memiliki 1.500 akun murid, 100 akun guru, dan 10 akun admin. Apakah aplikasi tersebut otomatis membutuhkan server besar? Belum tentu.'),
+    p('Jika sebagian besar murid hanya membuka aplikasi pada waktu berbeda, beban server dapat relatif ringan. Namun, apabila 1.000 murid melakukan login dan mengirim data absensi pada menit yang sama, beban backend dan database dapat meningkat tajam.'),
     table(['Kondisi', 'Akun terdaftar', 'Pengguna bersamaan', 'Paket yang relevan'], [
       ['Website profil', '0', '50 pengunjung', 'Shared Hemat / Cloud Lite'], ['Portal sekolah', '500', '20 pengguna', 'Cloud Business (target hingga 30)'],
       ['Aplikasi absensi', '1.500', '100 pengguna', 'Cloud Advanced (target hingga 100)'], ['Sistem transaksi besar', '5.000', '500 pengguna', 'Evaluasi Cloud Dedicated'],
@@ -129,7 +129,7 @@ export function panduanCloud(origin: string) {
 
     h2('storage', 'Penyimpanan File, Database, dan Backup'),
     p('Selain database, aplikasi juga dapat membutuhkan ruang penyimpanan untuk dokumen dan media. Database dan file storage merupakan dua komponen berbeda.'),
-    p('Database digunakan untuk menyimpan data terstruktur seperti data pelanggan, data siswa, riwayat transaksi, data absensi, status pesanan, dan informasi produk. File storage digunakan untuk foto profil, foto produk, dokumen pendaftaran, file PDF, hasil scan, bukti pembayaran, dan lampiran laporan.'),
+    p('Database digunakan untuk menyimpan data terstruktur seperti data pelanggan, data murid, riwayat transaksi, data absensi, status pesanan, dan informasi produk. File storage digunakan untuk foto profil, foto produk, dokumen pendaftaran, file PDF, hasil scan, bukti pembayaran, dan lampiran laporan.'),
     p('Sebagai contoh, sistem pendaftaran online dengan 1.000 pendaftar mungkin hanya membutuhkan database yang relatif kecil, tetapi dapat memerlukan storage cukup besar apabila setiap peserta mengunggah beberapa dokumen.'),
     h3('Kapasitas dan backup per paket'),
     table(['Paket', 'Penyimpanan / database', 'Backup'], HOSTING.map(r => [r[0], r[2], r[3]])),

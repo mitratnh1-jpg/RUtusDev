@@ -134,10 +134,10 @@ export const KATALOG: KCat[] = [
         ['Data pelanggan', 'Riwayat interaksi'], ['Tindak lanjut dan pengingat', 'Status prospek', 'Pencarian dan filter'], ['Alur penjualan banyak tim', 'Hak akses dan laporan', 'Integrasi WhatsApp/email']] },
       { n: 'Sistem Bengkel', lo: 7500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Pencatatan servis dan riwayat pelanggan (kelompok Keuangan / CRM / Bengkel).', tiers: [
         ['Data pelanggan dan kendaraan', 'Pencatatan servis'], ['Status pekerjaan', 'Transaksi dan riwayat servis'], ['Stok suku cadang', 'Beberapa cabang', 'Laporan dan notifikasi otomatis']] },
-      { n: 'Sistem Informasi Sekolah', lo: 10000000, from: true, sub: 'Cloud minimum: Advanced', d: 'Data siswa/guru/kelas, pengumuman akademik, hak akses.', tiers: [
-        ['Data siswa', 'Data kelas', 'Pengguna dasar'], ['Administrasi sekolah', 'Hak akses admin dan guru', 'Laporan'], ['Modul tambahan (nilai, absensi, keuangan sekolah)', 'Banyak peran pengguna', 'Ekspor dan laporan lanjutan']] },
-      { n: 'LMS', lo: 12500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Kelas, materi, pengumpulan tugas, akun siswa, pantauan nilai.', tiers: [
-        ['Kelas dan materi', 'Pengguna (pengajar dan siswa)'], ['Tugas', 'Evaluasi/kuis', 'Progres belajar'], ['Banyak peran dan kelas', 'Laporan lanjutan', 'Integrasi dan jumlah pengguna besar (melalui analisis)']] },
+      { n: 'Sistem Informasi Sekolah', lo: 10000000, from: true, sub: 'Cloud minimum: Advanced', d: 'Data murid/guru/kelas, pengumuman akademik, hak akses.', tiers: [
+        ['Data murid', 'Data kelas', 'Pengguna dasar'], ['Administrasi sekolah', 'Hak akses admin dan guru', 'Laporan'], ['Modul tambahan (nilai, absensi, keuangan sekolah)', 'Banyak peran pengguna', 'Ekspor dan laporan lanjutan']] },
+      { n: 'LMS', lo: 12500000, from: true, sub: 'Cloud minimum: Advanced', d: 'Kelas, materi, pengumpulan tugas, akun murid, pantauan nilai.', tiers: [
+        ['Kelas dan materi', 'Pengguna (pengajar dan murid)'], ['Tugas', 'Evaluasi/kuis', 'Progres belajar'], ['Banyak peran dan kelas', 'Laporan lanjutan', 'Integrasi dan jumlah pengguna besar (melalui analisis)']] },
       { n: 'Aplikasi Web Custom', lo: 20000000, from: true, sub: 'Cloud minimum: Dedicated', d: 'Dibangun sesuai alur kerja dan spesifikasi yang disepakati.' },
     ] },
     ],
