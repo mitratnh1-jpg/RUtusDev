@@ -9,7 +9,8 @@
     "typecheck": "tsc -p web",
     "postinstall": "vite build web",
     "deploy": "npm run check:release && npm run build && wrangler deploy",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node scripts/check-release.mjs",
+    "test:konten": "node scripts/test-konten.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

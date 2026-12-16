@@ -1,3 +1,4 @@
+import { packImage, PACK_PROOF } from '../imgPack';
 // Klien API portal pelanggan (/api/customer/*). Token sesi di sessionStorage kunci "ct" (terpisah dari token admin "t"); hidup selama tab terbuka.
 let token = sessionStorage.getItem('ct') || '';
 let onExpire: () => void = () => {};
@@ -33,7 +34,8 @@ const MSG: Record<string, string> = {
 };
 export const errText = (e: unknown, fallback = 'Terjadi kesalahan. Coba lagi.') => (e instanceof ApiError ? MSG[e.code] || (e.status === 422 ? 'Data belum valid. Periksa isian Anda.' : fallback) : fallback);
 export async function uploadProof(invoiceId: string, file: File, sender: string): Promise<void> {
-  const body = new FormData(); body.set('file', file); body.set('sender', sender);
+  const p = await packImage(file, PACK_PROOF);
+  const body = new FormData(); body.set('file', p.file); body.set('sender', sender);
   const r = await fetch('/api/customer/proofs/' + invoiceId, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
   const d = (await r.json().catch(() => ({}))) as { error?: string };
   if (r.status === 401) { setToken(''); onExpire(); }

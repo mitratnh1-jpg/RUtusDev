@@ -2,11 +2,11 @@
 // server tetap yang memutuskan.
 export type Field = [string, string?, any?];
 export type Tab = { label: string; title?: string; sub?: string[]; ro?: boolean; f?: Field[]; print?: string;
-  dash?: boolean; billing?: boolean; pipeline?: boolean; media?: boolean; settings?: boolean; security?: boolean };
+  dash?: boolean; prompt?: boolean; billing?: boolean; pipeline?: boolean; media?: boolean; settings?: boolean; security?: boolean };
 export type Perm = Record<string, string>;
 const PUB: Field = ['is_published', 'check'], SORT: Field = ['sort_order', 'number'];
 export const STAGES = ['baru', 'dihubungi', 'discovery', 'proposal', 'negosiasi', 'menang', 'kalah'];
-const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan-minus)', summary:'Ringkasan', description:'Deskripsi', icon:'Ikon', sort_order:'Urutan', is_published:'Terbitkan',
+const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan-minus)', summary:'Ringkasan', description:'Deskripsi (mendukung Markdown)', icon:'Ikon', sort_order:'Urutan', is_published:'Terbitkan',
   body:'Isi (mendukung Markdown)', category_id:'Kategori', technology_ids:'Teknologi', gallery:'Galeri tambahan — satu baris per gambar: uploads/… | teks alternatif', cover_key:'Gambar sampul', demo_url:'Tautan demo', featured:'Unggulan',
   excerpt:'Kutipan singkat', seo_title:'Judul SEO', seo_description:'Deskripsi SEO', status:'Status', client_name:'Nama klien', organization:'Organisasi', quote:'Isi testimoni',
   avatar_key:'Foto', name:'Nama', logo_key:'Logo', website_url:'Situs web', notes:'Catatan', website:'Situs web', industry:'Industri', position:'Jabatan', email:'Email',
@@ -21,7 +21,7 @@ const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan
   archived:'Arsip', admin:'Admin', editor:'Editor', viewer:'Pembaca', success:'Berhasil', failure:'Gagal', denied:'Ditolak' };
 export const GRP: Record<string, string> = { projects_delivery:'crm', leads:'crm', pipeline:'crm', deals:'crm', organizations:'crm', contacts:'crm', interactions:'crm', tasks:'crm', proposals:'finance', invoices:'finance',
   customers:'billing', plans:'billing', orders:'billing', subscriptions:'billing', billing_invoices:'billing', payment_proofs:'billing', usage:'billing',
-  services:'content', projects:'content', project_categories:'content', technologies:'content', articles:'content', testimonials:'content', clients:'content', media:'content', settings:'content' };
+  services:'content', projects:'content', project_categories:'content', technologies:'content', articles:'content', prompt:'content', testimonials:'content', clients:'content', media:'content', settings:'content' };
 export const L = (k: unknown): string => (k == null || k === '' ? '' : LBL[String(k)] || String(k));
 export const T: Record<string, Tab> = {
   ringkasan: { label:'Ringkasan', dash:true },
@@ -43,11 +43,12 @@ export const T: Record<string, Tab> = {
   billing_invoices: { label:'Tagihan langganan', billing:true },
   payment_proofs: { label:'Bukti bayar', billing:true },
   usage: { label:'Pemakaian', billing:true },
-  services: { label:'Layanan', title:'title', f:[['title'],['slug'],['summary'],['description','textarea'],['icon'],SORT,PUB] },
-  projects: { label:'Portofolio', title:'title', f:[['title'],['slug'],['summary'],['body','textarea'],['category_id','ref','project_categories'],['technology_ids','multi','technologies'],['cover_key','image'],['gallery','gallery'],['demo_url'],['featured','check'],['status','select',['draft','published','archived']]] },
+  services: { label:'Layanan', title:'title', f:[['title'],['slug'],['summary'],['description','md'],['icon'],SORT,PUB] },
+  projects: { label:'Portofolio', title:'title', f:[['title'],['slug'],['summary'],['body','md','projects'],['category_id','ref','project_categories'],['technology_ids','multi','technologies'],['cover_key','image'],['gallery','gallery'],['demo_url'],['featured','check'],['status','select',['draft','published','archived']]] },
   project_categories: { label:'Kategori proyek', title:'name', sub:['slug'], f:[['name'],['slug'],SORT] },
   technologies: { label:'Teknologi', title:'name', sub:['slug'], f:[['name'],['slug']] },
-  articles: { label:'Artikel', title:'title', f:[['title'],['slug'],['excerpt'],['body','textarea'],['seo_title'],['seo_description'],['cover_key','image'],['status','select',['draft','published']]] },
+  articles: { label:'Artikel', title:'title', f:[['title'],['slug'],['excerpt'],['body','md','articles'],['seo_title'],['seo_description'],['cover_key','image'],['status','select',['draft','published']]] },
+  prompt: { label:'Prompt Studio', prompt:true },
   testimonials: { label:'Testimoni', title:'client_name', f:[['client_name'],['organization'],['quote','textarea'],['avatar_key','image'],PUB] },
   clients: { label:'Klien', title:'name', f:[['name'],['logo_key','image'],['website_url'],PUB] },
   media: { label:'Media', media:true },

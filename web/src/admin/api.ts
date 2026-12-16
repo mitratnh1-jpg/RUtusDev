@@ -1,9 +1,9 @@
 // Klien API admin. Token disimpan di sessionStorage (kunci 't', dibaca juga oleh halaman cetak) dan hanya hidup selama tab terbuka.
 import { ADMIN_SESSION_DAYS } from '../../../shared/session';
+import { packImage, PACK_MEDIA, MAX_INPUT } from '../imgPack';
 declare global {
   interface Window {
     CFG: { TURNSTILE_SITE_KEY: string };
-    turnstile?: { render(el: HTMLElement, o: { sitekey: string; theme?: string }): string; getResponse(id?: string): string; reset(id?: string): void };
   }
 }
 
@@ -74,11 +74,17 @@ export async function api<T = any>(path: string, o: Opt = {}): Promise<T> {
   return (await r.json().catch(() => ({}))) as T;
 }
 
-export async function upload(file: File, alt = ''): Promise<{ object_key: string }> {
-  const r = await authFetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: file });
+export type Uploaded = { object_key: string; id?: string; alt_text?: string | null; _before: number; _after: number; _dup?: boolean };
+// Gambar dikompres di peramban (WebP, sisi terpanjang 1600 px) sebelum dikirim; server menyimpan dengan kunci dari hash isi,
+// jadi gambar yang sama tidak pernah tersimpan dua kali di R2.
+export async function upload(file: File, alt = ''): Promise<Uploaded> {
+  if (file.size > MAX_INPUT) throw new Error('Berkas terlalu besar (maks 40 MB sebelum dikecilkan).');
+  const p = await packImage(file, PACK_MEDIA);
+  const r = await authFetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: p.file, headers: { 'Content-Type': p.file.type || 'application/octet-stream' } });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error === 'type' ? 'Hanya PNG/JPG/WebP/GIF' : d.error === 'size' ? 'Maks 5 MB' : d.detail || d.error || String(r.status));
-  return Array.isArray(d) ? d[0] : d;
+  if (!r.ok) throw new Error(d.error === 'type' ? 'Hanya PNG/JPG/WebP/GIF' : d.error === 'size' ? 'Maks 5 MB setelah dikompres (GIF tidak dikompres).' : d.detail || d.error || String(r.status));
+  const row = Array.isArray(d) ? d[0] : d;
+  return { ...row, _before: p.before, _after: p.after, _dup: r.status === 200 };
 }
 
 export async function downloadPdf(kind: string, id: string, name: string): Promise<void> {

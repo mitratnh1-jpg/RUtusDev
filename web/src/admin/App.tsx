@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { api, getToken, hasSession, signOut, setOnExpire, errMsg } from './api';
 import { T, GRP, L } from './meta';
 import Login from './Login';
@@ -8,12 +8,13 @@ import Billing from './Billing';
 import Security from './Security';
 import { Pipeline, Media, Settings } from './Views';
 import { Icon, TAB_ICON, NAV_GROUPS } from './icons';
-import type { Can, Me } from './types';
+import type { Can, Me, Row } from './types';
+const PromptStudio = lazy(() => import('./PromptStudio'));
 import { LogoLoader } from '../Loader';
 
 export default function App() {
   const [authed, setAuthed] = useState(hasSession());
-  const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false);
+  const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [fill, setFill] = useState<{ tab: string; row: Row } | null>(null), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false);
 
   const logout = useCallback(() => { signOut(); setMe(null); setAuthed(false); }, []);
   useEffect(() => { setOnExpire(() => { setMe(null); setAuthed(false); }); }, []);
@@ -31,7 +32,7 @@ export default function App() {
   const allowed = (k: string) => (mustMfa ? k === 'keamanan' : k === 'keamanan' ? true : k === 'ringkasan' ? can('crm', 'r') && can('finance', 'r') : can(GRP[k], 'r'));
   const cur = allowed(tab) ? tab : Object.keys(T).find(allowed) || 'keamanan';
   const t = T[cur];
-  const go = (k: string) => { setTab(k); setDrawer(false); window.scrollTo(0, 0); };
+  const go = (k: string) => { setTab(k); setFill(null); setDrawer(false); window.scrollTo(0, 0); };
   const initials = (me.name || me.email || 'A').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 
   const menu = (
@@ -84,7 +85,8 @@ export default function App() {
               : t.billing ? <Billing key={cur} tab={cur} can={can} />
               : t.media ? <Media can={can} />
               : t.settings ? <Settings can={can} />
-              : <Crud key={cur} tab={cur} can={can} />}
+              : t.prompt ? <Suspense fallback={<LogoLoader />}><PromptStudio onOpen={(k, row) => { setTab(k); setFill({ tab: k, row }); window.scrollTo(0, 0); }} /></Suspense>
+              : <Crud key={cur + (fill?.tab === cur ? ':fill' : '')} tab={cur} can={can} fill={fill?.tab === cur ? fill.row : null} />}
           </div>
         </main>
       </div>
