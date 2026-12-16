@@ -4,6 +4,7 @@ import { SERVICE_LABELS, SERVICE_VALUES } from '../shared/formOptions';
 import { buildPdf } from './pdf';
 import { handleChat, type AiBinding } from './chat';
 import { secure } from './security';
+import { media, contentId, purgeMediaCache } from './media';
 import { PROJECT_EMBED, PROJECT_LIST_COLS, shapeProject } from './projects';
 import { sendMail } from './mail';
 import { customerApi, billingAdmin, BILLING_TABLES, type Deps as BillingDeps } from './customer';
@@ -270,13 +271,15 @@ async function adminMfa(req: Request, env: Env): Promise<Response> {
   return sessionJson(res, Date.now());
 }
 
+// Batas isi Markdown artikel/portofolio/layanan. Samakan dengan max editor (web/src/admin/MdEditor.tsx).
+const BODY_MAX = 60000;
 function pick(cfg: Cfg, body: Record<string, unknown>) {
   const o: Record<string, unknown> = {};
   for (const c of cfg.cols) if (c in body) {
     let v = body[c];
     if (c.endsWith('_id') && typeof v === 'string' && v && !UUID.test(v)) continue;
     if (c === 'value' || c === 'paid_amount') v = Math.max(0, Math.min(1e13, Number(v) || 0));
-    if (typeof v === 'string') v = v.slice(0, c === 'body' || c === 'description' ? 20000 : 2000);
+    if (typeof v === 'string') v = v.slice(0, c === 'body' || c === 'description' ? BODY_MAX : 2000);
     o[c] = v === '' ? null : v;
   }
   return o;
@@ -537,6 +540,7 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
   if (table === 'media') {
     if (req.method === 'GET') { const x = await fetchRows(env, new URL(req.url), 'media?select=*&order=created_at.desc'); return x.ok ? rowsRes(x) : json({ error: 'db' }, 500); }
     if (req.method === 'POST') {
+      if (Number(req.headers.get('Content-Length') || 0) > 5_000_000) return json({ error: 'size' }, 413);
       const buf = await req.arrayBuffer();
       if (!buf.byteLength || buf.byteLength > 5_000_000) return json({ error: 'size' }, 413);
       const b = new Uint8Array(buf.slice(0, 12));
@@ -547,18 +551,29 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
       else if (is(0x47,0x49,0x46,0x38)) [ext, mime] = ['gif','image/gif'];
       else if (is(0x52,0x49,0x46,0x46) && b[8] === 0x57 && b[9] === 0x45) [ext, mime] = ['webp','image/webp'];
       else return json({ error: 'type' }, 415);
-      const key = `uploads/${crypto.randomUUID()}.${ext}`;
-      await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime } });
+      // Kunci dari hash isi (SHA-256 → format UUID): berkas yang sama diunggah ulang tidak menambah objek R2 maupun baris media.
+      const key = `uploads/${await contentId(buf)}.${ext}`;
+      const old = await sb(env, `media?object_key=eq.${encodeURIComponent(key)}&select=*&limit=1`).then(r => (r.ok ? r.json() : [])).catch(() => []) as any[];
+      if (old[0]) return json(old[0], 200);
+      await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' } });
       const alt = clean(new URL(req.url).searchParams.get('alt'), 200);
       const r = await sb(env, 'media', { method: 'POST', headers: { Prefer: 'return=representation' },
         body: JSON.stringify({ object_key: key, alt_text: alt || null, mime, size: buf.byteLength }) });
+      if (!r.ok) {
+        const again = await sb(env, `media?object_key=eq.${encodeURIComponent(key)}&select=*&limit=1`).then(x => (x.ok ? x.json() : [])).catch(() => []) as any[];
+        if (again[0]) return json(again[0], 200); // unggahan bersamaan berkas yang sama
+        await env.MEDIA.delete(key); // jangan tinggalkan objek yatim di R2
+        await log(env, req, me.id, 'upload', 'media', key, 'failure', `db ${r.status}`);
+        return json({ error: 'db' }, 502);
+      }
       await log(env, req, me.id, 'upload', 'media', key);
       return json(await r.json(), 201);
     }
     if (req.method === 'DELETE' && id) {
       const row = (await sb(env, `media?id=eq.${id}&select=object_key`).then(r => r.json())) as { object_key: string }[];
-      if (row[0]) await env.MEDIA.delete(row[0].object_key);
-      await sb(env, `media?id=eq.${id}`, { method: 'DELETE' });
+      const del = await sb(env, `media?id=eq.${id}`, { method: 'DELETE' });
+      if (!del.ok) return json({ error: 'db' }, 502);
+      if (row[0]) { await env.MEDIA.delete(row[0].object_key); await purgeMediaCache(new URL(req.url).origin, row[0].object_key); }
       await log(env, req, me.id, 'delete', 'media', id);
       return json({ ok: true });
     }
@@ -610,7 +625,7 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
     if (req.method === 'POST' && cfg.create === false) return json({ error: 'method' }, 405);
     if (req.method === 'PATCH' && !id) return json({ error: 'bad_id' }, 400);
     const raw = await req.text();
-    if (raw.length > 60000) return json({ error: 'too_large' }, 413);
+    if (raw.length > 200000) return json({ error: 'too_large', detail: 'Isi terlalu panjang (maks. 60.000 karakter).' }, 413);
     let body: Record<string, unknown>;
     try { body = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
     const data = pick(cfg, body);
@@ -760,31 +775,6 @@ async function handleLead(req: Request, env: Env, ctx: ExecutionContext): Promis
   if (!res.ok) { console.error('supabase', res.status); return json({ error: 'server' }, 502); }
   ctx.waitUntil(notifyLead(env, { name, email, whatsapp: whatsapp || null, service, brief: brief || null }));
   return json({ ok: true }, 201);
-}
-
-// Ukuran yang boleh diminta lewat ?w=… (daftar tetap agar tidak bisa dipakai membanjiri transformasi/cache).
-const IMG_WIDTHS = [320, 480, 640, 960, 1280, 1600, 1920];
-async function media(req: Request, env: Env, ctx: ExecutionContext, key: string): Promise<Response> {
-  if (!/^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/.test(key)) return new Response('Not found', { status: 404 });
-  const url = new URL(req.url), w = Number(url.searchParams.get('w')), acc = req.headers.get('Accept') || '';
-  const fmt = /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
-  if (env.IMAGES && fmt && IMG_WIDTHS.includes(w) && !key.endsWith('.gif')) { // GIF dibiarkan utuh (bisa beranimasi)
-    const ck = new Request(`${url.origin}/media/${key}?w=${w}&f=${fmt}`);
-    const hit = await caches.default.match(ck);
-    if (hit) return hit;
-    const src = await env.MEDIA.get(key);
-    if (!src) return new Response('Not found', { status: 404 });
-    try {
-      const out = (await env.IMAGES.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format: `image/${fmt}`, quality: 82 })).response();
-      const res = new Response(out.body, { headers: { 'Content-Type': `image/${fmt}`, 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept', 'X-Content-Type-Options': 'nosniff' } });
-      ctx.waitUntil(caches.default.put(ck, res.clone()));
-      return res;
-    } catch (e) { console.error('images', e); } // gagal mengubah → jatuh ke berkas asli di bawah
-  }
-  const o = await env.MEDIA.get(key);
-  if (!o) return new Response('Not found', { status: 404 });
-  return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'application/octet-stream',
-    'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept' } });
 }
 
 // Ketergantungan yang dipakai worker/customer.ts (diberikan sebagai objek agar tidak ada impor melingkar, seperti handleChat).

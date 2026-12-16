@@ -47,7 +47,7 @@ export const TAB_ICON: Record<string, string> = {
   ringkasan: 'dash', leads: 'users', pipeline: 'funnel', deals: 'deal', organizations: 'org', contacts: 'users', interactions: 'chat',
   proposals: 'doc', invoices: 'card', tasks: 'check', projects_delivery: 'flag', services: 'layers', projects: 'folder',
   project_categories: 'tag', technologies: 'cpu', articles: 'doc', testimonials: 'chat', clients: 'award', media: 'image',
-  settings: 'sliders', keamanan: 'shield',
+  settings: 'sliders', keamanan: 'shield', prompt: 'chat',
   customers: 'users', plans: 'layers', orders: 'deal', subscriptions: 'card', billing_invoices: 'wallet', payment_proofs: 'check', usage: 'trend',
 };
 
@@ -57,6 +57,6 @@ export const NAV_GROUPS: [string, string[]][] = [
   ['Penjualan', ['leads', 'pipeline', 'deals', 'organizations', 'contacts', 'interactions']],
   ['Langganan', ['customers', 'plans', 'orders', 'subscriptions', 'billing_invoices', 'payment_proofs', 'usage']],
   ['Proyek & Keuangan', ['proposals', 'invoices', 'tasks', 'projects_delivery']],
-  ['Konten Website', ['services', 'projects', 'project_categories', 'technologies', 'articles', 'testimonials', 'clients', 'media', 'settings']],
+  ['Konten Website', ['services', 'projects', 'project_categories', 'technologies', 'articles', 'prompt', 'testimonials', 'clients', 'media', 'settings']],
   ['Sistem', ['keamanan']],
 ];

@@ -10,29 +10,12 @@ import { contactLinks, CONTACT_ICON, KATALOG_PDF } from '../shared/siteFacts';
 import { KATALOG, ICON_SVG, promoHint } from '../shared/katalog';
 import { PANDUAN_TITLE, PANDUAN_EXCERPT, PANDUAN_DATE, PANDUAN_COVER } from '../shared/panduanMeta';
 import { CARA_TITLE, CARA_EXCERPT, CARA_DATE, CARA_COVER } from '../shared/caraKerjaMeta';
+import { renderMd } from '../shared/md';
 
 const MEDIA_KEY = /^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 const SLUG = /^[a-z0-9-]{1,100}$/;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
-const inline = (t: string) => t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  .replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener nofollow">$1</a>');
-// Markdown minimal & aman: seluruh teks di-escape dulu, baru diberi tag; tautan hanya http(s).
-function paras(src: unknown): string {
-  const out: string[] = []; let para: string[] = [], list: string[] = [], code: string[] | null = null;
-  const fp = () => { if (para.length) out.push(`<p>${inline(para.join('<br>'))}</p>`); para = []; };
-  const fl = () => { if (list.length) out.push(`<ul>${list.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`); list = []; };
-  for (const line of esc(src).split('\n')) {
-    if (line.startsWith('```')) { if (code) { out.push(`<pre><code>${code.join('\n')}</code></pre>`); code = null; } else { fp(); fl(); code = []; } continue; }
-    if (code) { code.push(line); continue; }
-    const h = line.match(/^(#{1,3}) (.+)/), li = line.match(/^[-*] (.+)/);
-    if (h) { fp(); fl(); out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`); }
-    else if (li) { fp(); list.push(li[1]); }
-    else if (!line.trim()) { fp(); fl(); }
-    else { fl(); para.push(line.trim()); }
-  }
-  if (code) out.push(`<pre><code>${code.join('\n')}</code></pre>`);
-  fp(); fl(); return out.join('');
-}
+const paras = (src: unknown): string => renderMd(src).html;
 const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 // <img> responsif: lebar 320–1280 piksel, format AVIF/WebP dipilih Worker sesuai peramban (lihat media() di index.ts).
 const pic = (key: unknown, alt: string, sizes: string, extra = '') => {

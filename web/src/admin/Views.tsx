@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, upload, errMsg, type Page } from './api';
 import { L, STAGES, rp } from './meta';
 import { Pager, useLoad, Status } from './ui';
+import { kb } from '../imgPack';
 import type { Can, Row } from './types';
 
 export function Pipeline({ can }: { can: Can }) {
@@ -30,17 +31,27 @@ export function Pipeline({ can }: { can: Can }) {
 }
 
 export function Media({ can }: { can: Can }) {
-  const [page, setPage] = useState(1), [msg, setMsg] = useState('');
+  const [page, setPage] = useState(1), [msg, setMsg] = useState(''), [alt, setAlt] = useState(''), [busy, setBusy] = useState(false);
   const { data, err, reload } = useLoad(() => api<Page<Row>>(`media?page=${page}`), [page]);
-  const add = async (f?: File) => { if (!f) return; setMsg(''); try { await upload(f); setPage(1); reload(); } catch (x) { setMsg(errMsg(x)); } };
-  const del = async (id: string) => { if (!confirm('Hapus gambar?')) return; try { await api('media/' + id, { method: 'DELETE' }); reload(); } catch (x) { setMsg(errMsg(x)); } };
+  const add = async (f?: File) => {
+    if (!f) return; setMsg(''); setBusy(true);
+    try {
+      const r = await upload(f, alt.trim());
+      setMsg(r._dup ? 'Gambar yang sama sudah ada di pustaka; tidak disimpan dua kali.' : r._after < r._before ? `Terunggah: ${kb(r._before)} → ${kb(r._after)} (hemat ${Math.round((1 - r._after / r._before) * 100)}%).` : `Terunggah (${kb(r._after)}).`);
+      setAlt(''); setPage(1); reload();
+    } catch (x) { setMsg(errMsg(x)); } finally { setBusy(false); }
+  };
+  const del = async (id: string) => { if (!confirm('Hapus gambar? Pastikan tidak lagi dipakai di artikel, portofolio, atau klien.')) return; try { await api('media/' + id, { method: 'DELETE' }); reload(); } catch (x) { setMsg(errMsg(x)); } };
   return (
     <>
       <h1>Media</h1>
-      {can('content', 'w') && <form><label>Unggah gambar (maks 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; add(f); }} /></label><p className="err">{msg}</p></form>}
+      {can('content', 'w') && <form onSubmit={e => e.preventDefault()}>
+        <label>Teks alternatif (dianjurkan)<input value={alt} maxLength={200} onChange={e => setAlt(e.target.value)} placeholder="Jelaskan isi gambar" /></label>
+        <label>Unggah gambar (PNG/JPG/WebP dikompres otomatis ke WebP ±250 KB, sisi terpanjang 1600 px; GIF maks 5 MB)<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void add(f); }} /></label>
+        {busy && <p className="dim">Mengompres dan mengunggah…</p>}<p className={/Terunggah|sudah ada/.test(msg) ? 'ok' : 'err'}>{msg}</p></form>}
       <Status err={err} loading={!data} />
       {data && <div className="grid">{data.rows.map(r => (
-        <div key={r.id}><img src={`/media/${r.object_key}?w=320`} alt="" loading="lazy" /><p>{r.object_key}</p>
+        <div key={r.id}><img src={`/media/${r.object_key}?w=320`} alt={r.alt_text || ''} loading="lazy" decoding="async" /><p>{r.alt_text || r.object_key}<br /><small className="dim">{r.size ? kb(r.size) : ''}</small></p>
           {can('content', 'd') && <button className="d" onClick={() => del(r.id)}>Hapus</button>}</div>))}</div>}
       {data && !data.rows.length && <p>Belum ada gambar.</p>}
       {data && <Pager page={data.page} total={data.total} per={data.per} onPage={setPage} />}

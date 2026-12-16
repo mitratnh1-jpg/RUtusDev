@@ -43,16 +43,8 @@ Pastikan `ALLOWED_ORIGIN` di wrangler.jsonc berisi domain final agar canonical &
 
 ## Settings, Markdown, Rate limit
 - Admin → **Settings**: ubah teks Hero (eyebrow, headline, subheadline, tombol) dan kontak (WhatsApp, email).
-- Isi artikel/proyek mendukung Markdown dasar: `#`/`##`/`###`, `-` daftar, `**tebal**`, `*miring*`, `` `kode` ``,
-  blok ``` dan tautan `[teks](https://…)`. Semua di-escape lebih dulu; HTML mentah tidak dijalankan.
-- Rate limit: leads 5/menit/IP dan admin 120/menit/IP (fallback Cache API; tidak aktif di *.workers.dev).
-  Untuk perlindungan lebih kuat tambahkan binding `RATE_LIMITER` atau aturan WAF.
-- Backup/pemulihan & checklist rilis: `docs/OPERASIONAL.md`. Variabel env & secret (agar tidak hilang saat deploy): `docs/ENV.md`.
-
-## Settings, Markdown, Rate limit
-- Admin → **Settings**: ubah teks Hero (eyebrow, headline, subheadline, tombol) dan kontak (WhatsApp, email).
-- Isi artikel/proyek mendukung Markdown dasar: `#`/`##`/`###`, `-` daftar, `**tebal**`, `*miring*`, kode inline,
-  blok kode ``` dan tautan `[teks](https://…)`. Semua di-escape lebih dulu; HTML mentah tidak dijalankan.
+- Isi layanan/artikel/proyek ditulis dengan **editor Markdown** (toolbar, pratinjau, kerangka, cek gaya, sisip gambar dari Media) dan dirender oleh `shared/md.ts` yang sama di pratinjau admin dan halaman publik. Semua di-escape lebih dulu; HTML mentah tidak dijalankan. Detail: `docs/EDITOR-KONTEN.md`.
+- **Prompt Studio** (Konten Website): susun prompt untuk AI apa pun, tempel hasilnya, lalu buka sebagai draf artikel/proyek.
 - Rate limit: leads 5/menit/IP dan admin 120/menit/IP (fallback Cache API; tidak aktif di *.workers.dev).
   Untuk perlindungan lebih kuat tambahkan binding `RATE_LIMITER` atau aturan WAF.
 - Backup/pemulihan & checklist rilis: `docs/OPERASIONAL.md`. Variabel env & secret (agar tidak hilang saat deploy): `docs/ENV.md`.
@@ -94,6 +86,7 @@ dibaca lagi; hapus setelah backfill diperiksa (perintah ada di akhir schema.sql)
 - **Panel admin = aplikasi React** (`web/admin/index.html` + `web/src/admin/*`, TypeScript), dibangun Vite bersama situs publik dan disajikan di `/admin/`. Halaman cetak (`web/public/admin/cetak.*`) masih HTML biasa.
 - **Invalidasi cache**: setiap simpan/hapus pada layanan, proyek, kategori, teknologi, artikel, testimoni, klien, pengaturan, dan media membuang cache `/api/public/content`. Cache API hanya per lokasi Cloudflare, jadi lokasi lain menyegarkan sendiri paling lambat ±60 dtk. Untuk purge di semua lokasi: isi `CF_ZONE_ID` di `wrangler.jsonc` dan `wrangler secret put CF_API_TOKEN` (token dengan izin *Cache Purge*). Browser pengunjung menyimpan maks. 10 dtk.
 - **MFA (TOTP)**: aktifkan di admin → Keamanan & Log → *Aktifkan MFA* (butuh MFA TOTP aktif di Supabase → Authentication). Setelah itu login meminta kode 6 digit dan API admin menolak token tanpa verifikasi (aal1). Setelah MFA terdaftar, set `REQUIRE_MFA` ke `"1"` di `wrangler.jsonc` untuk mewajibkannya (akun tanpa MFA hanya bisa membuka tab Keamanan). Jika kehilangan autentikator: hapus faktor di Supabase → Authentication → Users → user → Factors.
+- **Kompresi & R2**: gambar dikecilkan di peramban sebelum diunggah (WebP, sisi terpanjang 1600 px, target ±250 KB, EXIF terbuang); bukti bayar juga dikompres. Kunci R2 = hash isi, jadi unggahan ganda tidak menambah objek. Detail: `docs/MEDIA-R2.md`.
 - **Gambar responsif**: binding `IMAGES` (Cloudflare Images) menyajikan `/media/<kunci>?w=320|480|640|960|1280|1600|1920` sebagai AVIF/WebP sesuai peramban; hasil di-cache. Berkas asli di R2 tetap utuh dan jadi cadangan bila transformasi gagal atau binding tidak ada. GIF tidak diubah. Aktifkan Cloudflare Images di dashboard (kuota gratis 5.000 transformasi unik/bulan).
 - **Paginasi**: daftar admin 20 baris per halaman (`GET /api/admin/<tabel>?page=N` → `{rows,total,page,per}`; tanpa `page` tetap array maks. 200 untuk dropdown & dasbor). Log keamanan dan media juga dipaginasi. Daftar artikel publik: 12 per halaman (`/articles?page=N`).
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
 import { api, upload, downloadPdf, errMsg, type Page } from './api';
 import { T, GRP, L, type Field, type Tab } from './meta';
 import { Pager, useLoad, Status } from './ui';
+import MdEditor from './MdEditor';
 import type { Can, Row } from './types';
 
 const parseItems = (txt: string) => txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]).map(a => ({
@@ -14,9 +15,9 @@ function sub(t: Tab, r: Row): string {
 }
 
 // Daftar + formulir untuk satu tabel. Daftar dipaginasi di server (20 baris per halaman).
-export default function Crud({ tab, can }: { tab: string; can: Can }) {
+export default function Crud({ tab, can, fill }: { tab: string; can: Can; fill?: Row | null }) {
   const t = T[tab], cw = can(GRP[tab], 'w');
-  const [page, setPage] = useState(1), [editing, setEditing] = useState<Row | null>(null);
+  const [page, setPage] = useState(1), [editing, setEditing] = useState<Row | null>(fill && cw ? fill : null);
   const list = useLoad<Page<Row>>(() => api<Page<Row>>(`${tab}?page=${page}`), [tab, page]);
   const refs = useLoad<Record<string, Row[]>>(async () => {
     const out: Record<string, Row[]> = {};
@@ -83,6 +84,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
   const input = ([k, ty = 'text', opt]: Field) => {
     if (ty === 'check') return <label className="c" key={k}><input type="checkbox" checked={!!v[k]} onChange={e => set(k, e.target.checked)} />{L(k)}</label>;
     if (ty === 'textarea') return <label key={k}>{L(k)}<textarea rows={5} value={v[k]} onChange={e => set(k, e.target.value)} /></label>;
+    if (ty === 'md') return <MdEditor key={k} id={`${tab}_${k}`} label={L(k)} value={String(v[k] ?? '')} onChange={x => set(k, x)} kerangka={opt} canUpload={can('content', 'w')} disabled={ro || busy} />;
     if (ty === 'items') return <label key={k}>{L(k)}<textarea rows={6} placeholder="Pembuatan landing page | 1 | 3500000" value={v[k]} onChange={e => set(k, e.target.value)} /></label>;
     if (ty === 'ref') return (
       <label key={k}>{L(k)}

@@ -25,7 +25,7 @@ export function PayPanel({ inv, name, rejected, onSent }: { inv: Record<string, 
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
     if (!sender.trim() || !file) return setErr('Isi nama pemilik rekening pengirim dan pilih berkas bukti.');
-    if (file.size > PROOF_MAX_BYTES) return setErr('Ukuran berkas maksimal 5 MB.');
+    if (file.type === 'application/pdf' ? file.size > PROOF_MAX_BYTES : file.size > 40_000_000) return setErr(file.type === 'application/pdf' ? 'Ukuran PDF maksimal 5 MB.' : 'Foto terlalu besar (maks 40 MB).');
     setBusy(true);
     try { await uploadProof(inv.id, file, sender.trim()); onSent(); }
     catch (x) { setErr(errText(x)); } finally { setBusy(false); }
@@ -46,7 +46,7 @@ export function PayPanel({ inv, name, rejected, onSent }: { inv: Record<string, 
         {rejected && <p className="pt-err">Bukti sebelumnya ditolak: {rejected}</p>}
         <form onSubmit={submit} noValidate>
           <label>Nama pemilik rekening pengirim<input value={sender} maxLength={120} onChange={e => setSender(e.target.value)} /></label>
-          <label>Bukti (JPG, PNG, WebP, atau PDF, maks. 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+          <label>Bukti (foto JPG, PNG, WebP otomatis dikecilkan; atau PDF maks. 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
           <button className="btn btn-blue" disabled={busy}>{busy ? 'Mengunggah…' : 'Kirim bukti'}</button>
           {err && <p className="pt-err" role="alert">{err}</p>}
         </form>
